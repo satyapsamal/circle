@@ -403,10 +403,15 @@
             border-bottom: none;
         }
 
-        .msg-ai p { margin-bottom: 16px; }
+        .msg-ai p { margin: 0 0 18px; line-height: 1.75; }
         .msg-ai p:last-child { margin-bottom: 0; }
-        .msg-ai ul { margin-left: 20px; margin-bottom: 16px; list-style-type: disc; }
-        .msg-ai li { margin-bottom: 8px; }
+        .msg-ai h1, .msg-ai h2, .msg-ai h3 { line-height: 1.35; }
+        .msg-ai h1 + p, .msg-ai h2 + p, .msg-ai h3 + p { margin-top: 2px; }
+        .msg-ai ul, .msg-ai ol { margin: 8px 0 20px 22px; padding-left: 2px; }
+        .msg-ai li { margin: 0 0 9px; padding-left: 3px; line-height: 1.65; }
+        .msg-ai li:last-child { margin-bottom: 0; }
+        .msg-ai table + h3, .msg-ai table + p { margin-top: 22px; }
+        .msg-ai hr { border: 0; border-top: 1px solid rgba(255,255,255,.14); margin: 24px 0; }
         .msg-ai strong { color: #ffffff; font-weight: 600; }
         .msg-ai a { cursor: pointer; pointer-events: auto; }
         
@@ -454,19 +459,24 @@
             border-color: rgba(0, 92, 255, 0.5);
         }
 
-        /* Thinking Animation */
+        /* One plain white loading dot shared by every model. It only changes
+           opacity, alternating between bright white and a softer white. */
         .thinking-dot {
-            width: 10px;
-            height: 10px;
-            background-color: #ffffff;
+            width: 13px;
+            height: 13px;
+            background: #ffffff;
+            border: 0;
             border-radius: 50%;
-            animation: breathe 2s infinite ease-in-out;
+            box-shadow: none;
+            filter: none;
+            animation: circleSingleDotBlink 1.15s infinite ease-in-out;
             margin: 10px 0;
             align-self: flex-start;
+            flex: 0 0 13px;
         }
-        @keyframes breathe {
-            0%, 100% { transform: scale(0.6); opacity: 0.4; }
-            50% { transform: scale(1.1); opacity: 1; }
+        @keyframes circleSingleDotBlink {
+            0%, 100% { opacity: .38; }
+            50% { opacity: 1; }
         }
 
         /* Dream Labs Terminal Widget */
@@ -1220,7 +1230,7 @@
             .anim-element { transition: opacity 0.5s ease !important; transform: none !important; filter: none !important; }
             .anim-enter, .anim-exit { transform: none !important; filter: none !important; }
             .glow-spinner { animation: none !important; background: rgba(255,255,255,0.1); }
-            .thinking-dot { animation: none !important; opacity: 0.7; }
+            /* Keep the loading dot blinking consistently across model modes. */
             .dl-box { transition: none !important; }
         }
 
@@ -6490,6 +6500,317 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
     -webkit-tap-highlight-color: transparent !important;
 }
 </style>
+    <style id="circle-swift2o-enhancements">
+        /* Circle AI Swift 2o: restrained monochrome components matching Circle AI. */
+        .swift-thinking-card {
+            align-self: flex-start;
+            width: min(100%, 540px);
+            margin: 2px 0 4px;
+            padding: 11px 13px;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 12px;
+            background: #080808;
+            box-shadow: none;
+            color: #ededed;
+            font-family: var(--font-conversational);
+        }
+        .swift-thinking-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .swift-thinking-pulse {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex: 0 0 auto;
+            height: 18px;
+            padding: 0 2px;
+        }
+        .swift-thinking-pulse i {
+            display: block;
+            width: 13px;
+            height: 13px;
+            flex: 0 0 13px;
+            border: 0;
+            border-radius: 50%;
+            background: #ffffff;
+            opacity: .38;
+            box-shadow: none;
+            filter: none;
+            animation: circleSingleDotBlink 1.15s infinite ease-in-out;
+        }
+        .swift-thinking-copy { flex: 1 1 auto; min-width: 0; }
+        .swift-thinking-title {
+            color: #eeeeee;
+            font-size: 12px;
+            line-height: 1.4;
+            font-weight: 600;
+        }
+        .swift-thinking-subtitle {
+            margin-top: 2px;
+            color: #777;
+            font-size: 10px;
+            line-height: 1.4;
+        }
+        .swift-thinking-toggle {
+            width: 28px;
+            height: 28px;
+            flex: 0 0 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 50%;
+            background: #101010;
+            color: #aaa;
+            cursor: pointer;
+            transition: background .2s ease, color .2s ease, transform .2s ease;
+        }
+        .swift-thinking-toggle:hover { background: #181818; color: #fff; }
+        .swift-thinking-toggle svg { width: 14px; height: 14px; transition: transform .2s ease; }
+        .swift-thinking-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+        .swift-thinking-details {
+            margin: 10px 0 0 1px;
+            padding: 9px 0 0 17px;
+            border-top: 1px solid rgba(255,255,255,.07);
+        }
+        .swift-thinking-details[hidden] { display: none !important; }
+        .swift-thinking-step {
+            position: relative;
+            display: grid;
+            grid-template-columns: 12px minmax(0,1fr) auto;
+            align-items: center;
+            column-gap: 9px;
+            min-height: 27px;
+            color: #777;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+        .swift-thinking-step::before {
+            content: "";
+            position: absolute;
+            left: 5px;
+            top: -11px;
+            bottom: 18px;
+            width: 1px;
+            background: rgba(255,255,255,.10);
+        }
+        .swift-thinking-step:first-child::before { display: none; }
+        .swift-thinking-step-mark {
+            width: 9px;
+            height: 9px;
+            border: 1px solid rgba(255,255,255,.24);
+            border-radius: 50%;
+            background: #171717;
+            z-index: 1;
+        }
+        .swift-thinking-step.is-active { color: #eee; }
+        .swift-thinking-step.is-active .swift-thinking-step-mark {
+            border-color: #ddd;
+            background: #ddd;
+            box-shadow: 0 0 0 3px rgba(255,255,255,.08);
+        }
+        .swift-thinking-step.is-complete { color: #aaa; }
+        .swift-thinking-step.is-complete .swift-thinking-step-mark {
+            border-color: #aaa;
+            background: #aaa;
+        }
+        .swift-thinking-step.is-unmatched { color: #aaa; }
+        .swift-thinking-step.is-unmatched .swift-thinking-step-mark {
+            border-color: #777;
+            background: #777;
+        }
+        .swift-thinking-status {
+            color: #686868;
+            font-size: 10px;
+            white-space: nowrap;
+        }
+        .swift-thinking-step.is-active .swift-thinking-status,
+        .swift-thinking-step.is-complete .swift-thinking-status,
+        .swift-thinking-step.is-unmatched .swift-thinking-status { color: #999; }
+        .swift-thinking-note {
+            margin: 7px 0 0 21px;
+            color: #777;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        .swift-writing-block {
+            width: min(100%, 660px);
+            margin-top: 3px;
+            padding: 13px;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 13px;
+            background: #080808;
+            box-shadow: none;
+            color: #ededed;
+            font-family: var(--font-conversational);
+        }
+        .swift-writing-topline {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+        .swift-writing-label {
+            color: #aaa;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: .7px;
+            text-transform: uppercase;
+        }
+        .swift-writing-title {
+            margin: 0 0 4px;
+            color: #eee;
+            font-size: 14px;
+            line-height: 1.4;
+            font-weight: 600;
+        }
+        .swift-writing-description {
+            margin: 0 0 10px;
+            color: #777;
+            font-size: 10px;
+            line-height: 1.5;
+        }
+        .swift-writing-textarea {
+            display: block;
+            width: 100%;
+            min-height: 88px;
+            max-height: 38vh;
+            padding: 11px 12px;
+            resize: none;
+            overflow-y: auto;
+            outline: none;
+            border: 1px solid rgba(255,255,255,.11);
+            border-radius: 9px;
+            background: #050505;
+            color: #e5e5e5;
+            font: 12px/1.65 var(--font-conversational);
+            -webkit-user-select: text !important;
+            user-select: text !important;
+            white-space: pre-wrap;
+        }
+        .swift-writing-textarea:focus { border-color: rgba(255,255,255,.30); }
+        .swift-writing-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .swift-writing-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .swift-writing-action {
+            min-height: 34px;
+            padding: 0 12px;
+            border: 1px solid rgba(255,255,255,.13);
+            border-radius: 999px;
+            background: #111;
+            color: #ddd;
+            font: 600 11px var(--font-conversational);
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        }
+        .swift-writing-action:hover { background: #191919; border-color: rgba(255,255,255,.24); }
+        .swift-writing-action:active { transform: scale(.98); }
+        .swift-writing-action.primary {
+            border-color: #ddd;
+            background: #e5e5e5;
+            color: #080808;
+            box-shadow: none;
+        }
+        .swift-writing-action.primary:hover { background: #fff; }
+        @media (max-width: 600px) {
+            .swift-thinking-card { padding: 11px; border-radius: 12px; }
+            .swift-writing-block { padding: 12px; border-radius: 12px; }
+            .swift-writing-textarea { min-height: 92px; max-height: 40vh; font-size: 12px; }
+            .swift-writing-actions { align-items: flex-start; flex-direction: column; }
+            .swift-writing-buttons { width: 100%; }
+            .swift-writing-action.primary { flex: 1 1 auto; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .swift-thinking-pulse i { animation: none !important; opacity: .75; }
+            .swift-thinking-toggle svg, .swift-writing-action { transition: none !important; }
+        }
+
+        /* Minimal inline Swift 2o indicator: no card, frame, fill, or gradient. */
+        .swift-thinking-card {
+            width: min(100%, 660px);
+            margin: 2px 0 4px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+        }
+        .swift-thinking-head { gap: 9px; }
+        .swift-thinking-pulse { gap: 4px; padding: 0; }
+        .swift-thinking-pulse i {
+            width: 13px;
+            height: 13px;
+            flex: 0 0 13px;
+            border: 0;
+            border-radius: 50%;
+            background: #ffffff;
+            opacity: .38;
+            box-shadow: none;
+            filter: none;
+            animation: circleSingleDotBlink 1.15s infinite ease-in-out;
+            transform: none;
+        }
+        .swift-thinking-title {
+            color: #eee;
+            font-size: 12px;
+            font-weight: 400;
+        }
+        .swift-thinking-subtitle { display: none; }
+        .swift-thinking-toggle {
+            width: 25px;
+            height: 25px;
+            flex-basis: 25px;
+            padding: 0;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: #aaa;
+        }
+        .swift-thinking-toggle:hover { background: transparent; color: #fff; }
+        .swift-thinking-details {
+            margin: 8px 0 0 14px;
+            padding: 0;
+            border: 0;
+        }
+        .swift-thinking-step {
+            grid-template-columns: 7px minmax(0,1fr) auto;
+            column-gap: 8px;
+            min-height: 29px;
+            color: #888;
+            font-size: 11px;
+        }
+        .swift-thinking-step::before { display: none; }
+        .swift-thinking-step-mark {
+            width: 4px;
+            height: 4px;
+            border: 0;
+            border-radius: 50%;
+            background: #777;
+            box-shadow: none !important;
+        }
+        .swift-thinking-step.is-active .swift-thinking-step-mark,
+        .swift-thinking-step.is-complete .swift-thinking-step-mark,
+        .swift-thinking-step.is-unmatched .swift-thinking-step-mark {
+            border: 0;
+            background: #ddd;
+            box-shadow: none !important;
+        }
+        .swift-thinking-note {
+            margin: 7px 0 0 15px;
+            color: #888;
+            font-size: 10px;
+        }
+    </style>
 </head>
 <body>
 
@@ -6948,7 +7269,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                 </button>
                 <div style="position: relative;">
                     <button id="model-btn" class="floating-btn hidden" aria-label="Select AI model">
-                        <span id="model-btn-label">Circle AI Swift</span>
+                        <span id="model-btn-label">Circle AI Swift 2o</span>
                         <span id="model-btn-chevron">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M7 9.5L12 14.5L17 9.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </span>
@@ -6966,8 +7287,18 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                         <div class="model-divider"></div>
                         <button class="model-option" data-model="swift">
                             <div class="model-option-content">
-                                <span class="model-option-title">Circle AI Swift <span class="recommended-tag font-conversational">Recommended</span></span>
-                                <span class="model-option-desc">Faster responses</span>
+                                <span class="model-option-title">Circle AI Swift</span>
+                                <span class="model-option-desc">Fast responses</span>
+                            </div>
+                            <div class="model-check">
+                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                            </div>
+                        </button>
+                        <div class="model-divider"></div>
+                        <button class="model-option" data-model="swift2o">
+                            <div class="model-option-content">
+                                <span class="model-option-title">Circle AI Swift 2o <span class="recommended-tag font-conversational">Recommended</span></span>
+                                <span class="model-option-desc">Smarter responses</span>
                             </div>
                             <div class="model-check">
                                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
@@ -7560,6 +7891,175 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
         function createKnowledgeBase() {
             return [
             {
+                id: 'semester2_practice_quizzes',
+                category: 'Semester 2 Assessments',
+                suggestionPool: [
+                    "What are the new Practice Quiz rules for Semester 2?",
+                    "How many Practice Quizzes will each course have?",
+                    "Are Semester 2 Practice Quizzes mandatory or graded?"
+                ],
+                keywords: [
+                    'practice quiz', 'practice quizzes', 'four practice quizzes', 'cycle based quiz',
+                    'cycle-based quiz', 'quiz after each cycle', 'practice quiz rules',
+                    'practice quiz mandatory', 'practice quiz optional', 'practice quiz gpa',
+                    'practice quiz marks', 'practice quiz weightage', 'practice quiz 1',
+                    'practice quiz 2', 'practice quiz 3', 'practice quiz 4',
+                    'quiz after cycle 1', 'quiz after cycle 2', 'quiz after cycle 3', 'quiz after cycle 4'
+                ],
+                markdown: `### Semester 2: Practice Quizzes\n\nStarting from **Semester 2**, each course will have **four optional Practice Quizzes**, with one quiz at the end of each learning cycle.\n\n<table><thead><tr><th>Practice Quiz</th><th>When it is provided</th></tr></thead><tbody><tr><td>Practice Quiz 1</td><td>After Cycle 1</td></tr><tr><td>Practice Quiz 2</td><td>After Cycle 2</td></tr><tr><td>Practice Quiz 3</td><td>After Cycle 3</td></tr><tr><td>Practice Quiz 4</td><td>After Cycle 4</td></tr></tbody></table>\n\n**Important points:**\n- These quizzes are meant for practice and feedback.\n- They carry **0% weight in GPA calculation**.\n- All four are optional. Only the Mid-Term and End-Term Examinations remain mandatory components of the assessment structure.\n- Practice Quizzes 1 and 2 remain open until one day before the Mid-Term Examination. Practice Quizzes 3 and 4 remain open until one day before the End-Term Examination.\n- Their format is intended to help students become familiar with the assessment pattern. Faculty may also provide additional practice questions.\n\nThe notice says the new Practice Quizzes replace the existing Quiz 1 and Quiz 2 requirements. The separate Semester 2 calendar also lists dated Quiz 1 and Quiz 2 online assessments. Those two calendar entries are therefore flagged for confirmation in the relevant date responses.\n\nWould you like me to show the important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'harvard_manage_mentor_modules',
+                category: 'Professional Dimension',
+                suggestionPool: [
+                    "Which Harvard ManageMentor modules are mandatory?",
+                    "What is the Harvard ManageMentor completion deadline?",
+                    "Do I need to submit a Harvard certificate?"
+                ],
+                keywords: [
+                    'harvard managementor', 'harvard manage mentor', 'harvard business publishing',
+                    'harvard certificate', 'harvard modules', 'writing skills module',
+                    'presentation skills module', 'professional dimension', 'coursepack',
+                    'manage mentor deadline', 'harvard deadline', 'harvard completion',
+                    'harvard mandatory', 'harvard compulsory', 'harvard course required',
+                    'harvard courses required', 'harvard modules mandatory', 'harvard modules compulsory',
+                    'are harvard courses mandatory', 'do i need to complete harvard courses',
+                    'harvard login', 'harvard course url'
+                ],
+                markdown: `### Harvard ManageMentor: Year 1 Modules\n\nAs part of the **Professional Dimension** of the Year 1 BBA Programme, students are required to complete two professional development modules from **Harvard ManageMentor (Harvard Business Publishing)**. These modules focus on practical skills and professional readiness.\n\n<table><thead><tr><th>Module</th><th>What it helps you develop</th></tr></thead><tbody><tr><td><strong>Writing Skills</strong></td><td>Clear, structured and professional written communication, including organisation, drafting and revision.</td></tr><tr><td><strong>Presentation Skills</strong></td><td>Confidence and clarity while presenting ideas through structured storytelling and effective visual and verbal delivery.</td></tr></tbody></table>\n\n**Completion requirements:**\n- Both modules are **mandatory for all Year 1 students**.\n- Complete them by **15 December 2026**.\n- They are non-credit-bearing and do not contribute to academic grades, Annual GPA, Annual NPE or Annual Aggregate Marks.\n- Completion is recorded as **Completed** when the prescribed requirements are fulfilled, or **NVA** when there is no valid participation or completion record.\n- You do not need to submit a certificate or separately inform the BBA Programme Office. The office will verify completion through reports shared by Harvard.\n\n**How to access:** Open the [Harvard ManageMentor course link](https://hbsp.harvard.edu/import/1472975), select **Access Coursepack**, and sign in using the access details shared through the official programme communication. You do not need to register for a new account.\n\nFor your security, Circle AI does not display or store the login credentials from the programme email.\n\nWould you like help understanding the two modules or their completion requirements?`
+            },
+            {
+                id: 'semester2_start_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When does Semester 2 begin?"],
+                keywords: [
+                    'when does semester 2 begin', 'when does semester two begin',
+                    'semester 2 start date', 'semester two start date', 'semester begins',
+                    'semester 2 begins', 'classes commence semester 2', 'semester 2 commencement',
+                    'january 4 2027', 'january 04 2027', '4 january 2027', '04 january 2027'
+                ],
+                markdown: `### Semester 2: Start Date\n\nThe Semester 2 schedule lists **4 January 2027** as the beginning of the semester. Classes commence and course content release begins on that date.\n\n### Note\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_masterclass_content_dates',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When are Semester 2 Master Classes and course contents released?"],
+                keywords: [
+                    'master class schedule', 'master classes schedule', 'masterclass schedule',
+                    'live sessions schedule', 'live session dates semester 2', 'weekly course content',
+                    'course content release', 'content release schedule', 'when are master classes',
+                    'when are semester 2 master classes', 'semester 2 master classes', 'course contents released',
+                    'when do live sessions begin', 'semester 2 live sessions', 'semester 2 content release'
+                ],
+                markdown: `### Master Classes, Live Sessions and Content Release\n\nThe schedule runs from **4 January to 30 April 2027**. Weekly course content is released as per the schedule during this period.\n\n### Note\n\n- These dates are **tentative and may change**. Please check the latest official programme communication.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_quiz1_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When is Quiz 1 scheduled for Semester 2?"],
+                keywords: [
+                    'when is quiz 1', 'quiz 1 date', 'date of quiz 1', 'quiz one date',
+                    'first online assessment date', 'first online assessment semester 2',
+                    'quiz 1 january', 'quiz 1 2027', 'january 31 2027', 'january 31st 2027'
+                ],
+                markdown: `### Semester 2: Quiz 1 Date\n\nThe Semester 2 calendar lists **Quiz 1 on 31 January 2027**. It is described as the first online assessment for all five courses (Month 2).\n\n### Notes\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n\n**Please note:** The separate Practice Quiz update says the new optional, cycle-based Practice Quizzes replace the existing Quiz 1 and Quiz 2 requirements. The calendar still lists this Quiz 1 date, so the supplied notices do not clarify whether this entry remains applicable after the update. Please confirm the latest assessment status through the official programme communication.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_midterm_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When is the Semester 2 Mid-Term Examination?"],
+                keywords: [
+                    'when is the mid term', 'when is midterm', 'mid term examination date',
+                    'mid-term examination date', 'mid term exam date', 'mid-term exam date', 'midterm exam date',
+                    'when is the semester 2 mid-term', 'when is the semester 2 mid term',
+                    'semester 2 midterm examination', 'semester 2 mid-term examination', 'semester 2 mid term examination',
+                    'semester 2 midterm date', 'semester 2 mid-term date',
+                    'march 7 2027', 'march 07 2027', '7 march 2027', '07 march 2027'
+                ],
+                markdown: `### Semester 2: Mid-Term Examination\n\nThe Mid-Term Examination is scheduled for **7 March 2027***. The calendar describes it as a **centre-based, in-person examination** for all five courses (Month 3).\n\n### Notes\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n- The asterisk appears beside the date in the supplied calendar, but no explanation for it was included in the screenshot.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_quiz2_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When is Quiz 2 scheduled for Semester 2?"],
+                keywords: [
+                    'when is quiz 2', 'quiz 2 date', 'date of quiz 2', 'quiz two date',
+                    'second online assessment date', 'second online assessment semester 2',
+                    'quiz 2 april', 'quiz 2 2027', 'april 4 2027', 'april 04 2027'
+                ],
+                markdown: `### Semester 2: Quiz 2 Date\n\nThe Semester 2 calendar lists **Quiz 2 on 4 April 2027**. It is described as the second online assessment for all five courses (Month 4).\n\n### Notes\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n\n**Please note:** The separate Practice Quiz update says the new optional, cycle-based Practice Quizzes replace the existing Quiz 1 and Quiz 2 requirements. The calendar still lists this Quiz 2 date, so the supplied notices do not clarify whether this entry remains applicable after the update. Please confirm the latest assessment status through the official programme communication.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_endterm_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When is the Semester 2 End-Term Examination?"],
+                keywords: [
+                    'when is the end term', 'when is endterm', 'end term examination date',
+                    'end-term examination date', 'end term exam date', 'end-term exam date', 'endterm exam date',
+                    'when is the semester 2 end-term', 'when is the semester 2 end term',
+                    'semester 2 endterm examination', 'semester 2 end-term examination', 'semester 2 end term examination',
+                    'semester 2 endterm date', 'semester 2 end-term date',
+                    'may 9 2027', 'may 09 2027', '9 may 2027', '09 may 2027'
+                ],
+                markdown: `### Semester 2: End-Term Examination\n\nThe End-Term Examination is scheduled for **9 May 2027***. The calendar describes it as a **centre-based, in-person examination** for all five courses (Month 5).\n\n### Notes\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n- The asterisk appears beside the date in the supplied calendar, but no explanation for it was included in the screenshot.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_end_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When does Semester 2 end?"],
+                keywords: [
+                    'when does semester 2 end', 'when does semester two end',
+                    'semester 2 end date', 'semester 2 ends', 'end of semester 2',
+                    'semester concludes', 'may 9 2027 semester end', 'semester ends may 9'
+                ],
+                markdown: `### Semester 2: End Date\n\nThe calendar lists **9 May 2027** as the end of Semester 2. Results processing begins from this date.\n\n### Note\n\n- This date is **tentative and may change**. Please check the latest official programme communication.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_results_date',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["When will Semester 2 results be declared?"],
+                keywords: [
+                    'when are semester 2 results', 'when will semester 2 results',
+                    'when will semester 2 result be declared', 'semester 2 results declared',
+                    'semester 2 result date', 'semester 2 results date', 'semester two result date',
+                    'results declaration date', 'when will results be declared',
+                    'semester 2 result declaration', 'result date semester 2', 'result kab aayega semester 2'
+                ],
+                markdown: `### Semester 2: Results Declaration\n\nThe results declaration date is marked **To Be Decided** in the supplied Semester 2 calendar. The calendar notes that result processing begins when the semester ends on **9 May 2027**. No confirmed result declaration date is provided.\n\n### Note\n\n- The results declaration date has **not yet been announced**. Please check the latest official programme communication for updates.\n\nWould you like all important Semester 2 dates in one table? Ask: **Show all important Semester 2 dates.**`
+            },
+            {
+                id: 'semester2_all_dates',
+                category: 'Semester 2 Important Dates',
+                suggestionPool: ["Show all important Semester 2 dates."],
+                keywords: [
+                    'show all important semester 2 dates', 'all important semester 2 dates',
+                    'all important dates for semester 2', 'important dates for semester 2',
+                    'all important dates in semester 2', 'semester 2 important dates', 'semester 2 key dates',
+                    'all semester 2 dates', 'semester 2 dates table', 'semester 2 full schedule', 'semester 2 complete schedule',
+                    'semester 2 calendar', 'semester 2 schedule', 'important dates semester 2',
+                    'semester two important dates', 'semester two schedule', 'all dates for semester 2'
+                ],
+                markdown: `### Semester 2: Important Dates at a Glance
+
+Here is the schedule shared for Semester 2 across all five courses.
+
+<table><thead><tr><th>Event</th><th>Date</th><th>Details</th></tr></thead><tbody><tr><td>Semester Begins</td><td>January 04, 2027</td><td>Classes commence and course content release begins</td></tr><tr><td>Master Class, Live Sessions and Content Release</td><td>January 04 to April 30, 2027</td><td>Weekly course content released as per schedule</td></tr><tr><td>Quiz 1</td><td>January 31, 2027</td><td>First online assessment (Month 2), all five courses</td></tr><tr><td>Mid-Term Examination</td><td>March 07, 2027*</td><td>Centre-based, in-person examination (Month 3), all five courses</td></tr><tr><td>Quiz 2</td><td>April 04, 2027</td><td>Second online assessment (Month 4), all five courses</td></tr><tr><td>End-Term Examination</td><td>May 09, 2027*</td><td>Centre-based, in-person examination (Month 5), all five courses</td></tr><tr><td>Semester Ends</td><td>May 09, 2027</td><td>End of Semester 2; results processing begins</td></tr><tr><td>Results Declaration</td><td>To Be Decided</td><td>Semester 2 result</td></tr></tbody></table>
+
+### Important clarification: Quiz 1 and Quiz 2
+
+- The separate Practice Quiz notice says the four new optional, cycle-based Practice Quizzes replace the existing Quiz 1 and Quiz 2 requirements.
+- However, the Semester 2 calendar still lists Quiz 1 and Quiz 2 as online assessments on the dates shown above.
+- The supplied notices do not explain how these entries align. Please confirm their latest status through official programme communication.
+
+### Notes
+
+- **The dates in the supplied Semester 2 calendar are tentative and may change.** Please follow the latest official programme communication for confirmation.
+- The asterisks beside the Mid-Term and End-Term dates appear in the supplied calendar, but no explanation for them was provided.
+- The Semester 2 results declaration date is **To Be Decided**.
+
+Would you like details about any particular date or assessment?`
+            },
+            {
                 id: 'what_is_circle',
                 category: 'Circle AI Tool',
                 suggestionPool: [
@@ -7633,6 +8133,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                     'marne ka man kar raha hai', 'khud ko khatam karna', 'khud ko nuksaan', 'kash main mar jata', 'kash mai mar jata', 'i am done with life'
                 ],
                 keywords_general: [
+                    'need a break from studying', 'need some motivation', 'need motivation', 'exam motivation',
                     'depression', 'depressed', 'depress', 'feeling depressed', 'i am depressed', 'im depressed', 'very depressed', 
                     'really depressed', 'sad', 'very sad', 'feeling sad', 'really sad', 'lonely', 'feeling lonely', 'alone', 'i feel alone', 
                     'i feel lonely', 'empty', 'emotionally empty', 'hopeless', 'hopelessness', 'no hope', 'nothing matters', 'nothing feels right', 
@@ -7680,7 +8181,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                     'questions kis type ke honge', 'question kis type ka hoga', 'paper kis type ka hoga', 'mcq', 'mcqs', 'multiple choice', 
                     'multiple choice questions', 'objective questions', 'objective type', 'exam questions', 'exam question type', 'mid sem questions', 
                     'mid sem question pattern', 'midterm questions', 'midterm question pattern', 'paper pattern kya hai', 'paper ka pattern kya hai', 
-                    'exam ka pattern kya h', 'exam kaise hoga', 'questions ka pattern', 'question ka pattern', 'kitne type ke questions', 'mcq honge kya', 
+                    'exam ka pattern kya h', 'exam kaise hoga', 'exam difficulty', 'difficulty kaisi hogi', 'paper difficulty', 'question difficulty', 'questions ka pattern', 'question ka pattern', 'kitne type ke questions', 'mcq honge kya', 
                     'msq', 'mqs', 'msqs', 'multiple select questions', 'multiple selection questions',
                     'msq honge kya', 'mcq aur msq', 'mcq msq', 'multiple choice aur multiple selection', 'multiple choice and multiple selection',
                     'end term question pattern', 'end-term question pattern', 'end semester question pattern', 'end sem question pattern',
@@ -7786,7 +8287,10 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                     "How is Annual NPE calculated?"
                 ],
                 keywords: [
-                    'passing criteria', 'progress to the next year', 'progression', 'marks do i need', '500 marks', 
+                    'passing criteria', 'passing marks', 'passing mark', 'pass marks', 'minimum passing marks',
+                    'minimum marks to pass', 'marks required to pass', 'how many marks to pass',
+                    'pass hone ke liye kitne marks', 'passing criteria kya hai',
+                    'progress to the next year', 'progression', 'marks do i need', '500 marks', 
                     '500 out of 1000', 'less than 500 marks', 'annual npe', 'course gpa', 'course npe', 'relative grading', 
                     'nva', 'no valid attempt', 'absent', 'retakes', 'minimum mark required', 'course marks converted',
                     'marks do i need for progression', '500 out of 1000 enough', 'progress with less than 500',
@@ -7884,7 +8388,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                     'teacher kaun hai', 'teacher kon hai', 'instructor kaun hai', 'instructor kon hai', 'kis professor ke under', 'kaun padha raha hai', 
                     'who teaches this subject', 'subject faculty', 'subject instructor'
                 ],
-                markdown: `{{Name}}, here is the faculty and instructor information for your subjects:\n\n**Business Communication**\nFaculty: Prof. Kunal Kumar | Instructor: Prof. Bablu Ray\n\n**Business Mathematics**\nFaculty: Prof. Sumit Kumar | Instructor: Prof. Silony Gupta\n\n**Computer Applications for Business**\nFaculty: Prof. Gyanesh Raj | Instructor: Prof. Vinay Kumar Jha\n\n**Marketing and Sales Management**\nFaculty: Prof. Ankur Kapoor | Instructor: Prof. Vaishali Garg\n\n**Entrepreneurship Basics**\nFaculty: Prof. Pradeep Hota | Instructor: Prof. Harsimar Kaur`
+                markdown: `{{Name}}, here is the faculty and instructor information for all five subjects:\n\n- **Business Communication**\n  - Faculty: Prof. Kunal Kumar\n  - Instructor: Prof. Bablu Ray\n- **Business Mathematics**\n  - Faculty: Prof. Sumit Kumar\n  - Instructor: Prof. Silony Gupta\n- **Computer Applications for Business**\n  - Faculty: Prof. Gyanesh Raj\n  - Instructor: Prof. Vinay Kumar Jha\n- **Marketing and Sales Management**\n  - Faculty: Prof. Ankur Kapoor\n  - Instructor: Prof. Vaishali Garg\n- **Entrepreneurship Basics**\n  - Faculty: Prof. Pradeep Hota\n  - Instructor: Prof. Harsimar Kaur`
             },
             {
                 id: 'recordings_bc',
@@ -8030,7 +8534,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                     'bba connect fees kya', 'bba connect fee kya', 'bba connect ka fee kya', 'bba connect ka fees kya', 'bba connect 500 kyun', 
                     'bba connect 500 kyu', 'bba connect 500 kisliye', 'Can parents attend BBA Connect', 'Are parents allowed at BBA Connect', 'BBA Connect mein parents allowed hain', 'BBA Connect mein parents aa sakte hain'
                 ],
-                markdown: `"BBA Connect is an optional in-person meet-up for BBA students at the IIM Udaipur campus, scheduled for 26 September 2026, shortly after the Mid-Terms.\n\nThe ₹500 participation fee covers snacks, lunch, planned activities and other event-related expenses. No additional payment is required.\n\nThe event is mainly about meeting fellow BBA students, getting familiar with the campus and taking part in the planned activities, including a guided campus tour.\n\nIt runs from 10:00 a.m. to 4:00 p.m.\n\nParticipation is optional."`,
+                markdown: `### BBA Connect: Participation Details\n\nBBA Connect is an **optional in-person meet-up** for BBA students at the IIM Udaipur campus. The supplied event information lists the following details:\n\n- **Date:** 26 September 2026\n- **Time:** 10:00 a.m. to 4:00 p.m.\n- **Participation fee:** ₹500\n- **What the fee covers:** Snacks, lunch, planned activities and other event-related expenses. No additional payment is required.\n\nThe meet-up is an opportunity to connect with fellow BBA students, become familiar with the campus and take part in planned activities, including a guided campus tour.\n\n**Participation is optional.**`,
                 sources: []
             },
             {
@@ -8951,8 +9455,20 @@ Thank you for learning and growing with The Circle.` ,
          * INFINITE SUGGESTION PILL SYSTEM
          *******************************************************/
         const fixedSuggestions = [
+            // Keep the two community actions first, as in the original Ask carousel.
             { text: 'Follow on LinkedIn', url: 'https://www.linkedin.com/in/satyaprakashsamal/' },
-            { text: 'Want to join BBA Circle?', url: 'https://chat.whatsapp.com/HPvD6l3vpgkF9ABUZXS3My' }
+            { text: 'Want to join BBA Circle?', url: 'https://chat.whatsapp.com/HPvD6l3vpgkF9ABUZXS3My' },
+            // Newly updated Semester 2 information follows the community actions.
+            { text: 'What are the new Practice Quiz rules for Semester 2?' },
+            { text: 'Which Harvard ManageMentor modules are mandatory?' },
+            { text: 'What is the Harvard ManageMentor completion deadline?' },
+            { text: 'When does Semester 2 begin?' },
+            { text: 'When are Semester 2 Master Classes and course contents released?' },
+            { text: 'When is Quiz 1 scheduled for Semester 2?' },
+            { text: 'When is the Semester 2 Mid-Term Examination?' },
+            { text: 'When is Quiz 2 scheduled for Semester 2?' },
+            { text: 'When is the Semester 2 End-Term Examination?' },
+            { text: 'Show all important Semester 2 dates.' }
         ];
 
         // Suggestion data is also created lazily, together with the Ask intent database.
@@ -9058,7 +9574,7 @@ Thank you for learning and growing with The Circle.` ,
             
             // Add fixed pills
             fixedSuggestions.forEach(item => {
-                container.appendChild(createSuggestionPillElement(item.text, true, item.url));
+                container.appendChild(createSuggestionPillElement(item.text, Boolean(item.url), item.url || ''));
             });
 
             resetSuggestionGenerator();
@@ -9515,16 +10031,17 @@ Thank you for learning and growing with The Circle.` ,
             const improveToggleEl = document.getElementById('improve-circle-toggle');
             improveToggleEl.checked = savedImproveSetting === 'true';
             
-            // Model Selection Preference. The earlier build saved "core" as its default,
-            // so apply this one-time migration to Swift unless the user changes models again.
-            let currentModel = getPreference('circleSelectedModel', 'swift');
-            const swiftDefaultMigrationKey = 'circleSwiftDefaultAppliedV1';
-            if (getPreference(swiftDefaultMigrationKey, 'false') !== 'true') {
-                if (currentModel === 'core') currentModel = 'swift';
-                setPreference(swiftDefaultMigrationKey, 'true');
+            // Model selector migration: in the previous build, "swift" represented
+            // the Swift 2o experience. Preserve that preference under its new ID,
+            // retain an explicitly saved Core choice, and default new users to Swift 2o.
+            const modelSelectorMigrationKey = 'circleModelSelectorV2Applied';
+            let currentModel = getPreference('circleSelectedModel', null);
+            if (getPreference(modelSelectorMigrationKey, 'false') !== 'true') {
+                if (currentModel === 'swift' || !currentModel) currentModel = 'swift2o';
+                setPreference(modelSelectorMigrationKey, 'true');
             }
-            if (currentModel !== 'swift' && currentModel !== 'core') {
-                currentModel = 'swift'; // invalid value fallback
+            if (!['core', 'swift', 'swift2o'].includes(currentModel)) {
+                currentModel = 'swift2o';
             }
             setPreference('circleSelectedModel', currentModel);
             selectModelUI(currentModel);
@@ -9586,15 +10103,16 @@ Thank you for learning and growing with The Circle.` ,
         // Helper to update the visual model state
         function selectModelUI(modelVal) {
             const btnLabel = document.getElementById('model-btn-label');
-            if (btnLabel) {
-                btnLabel.textContent = modelVal === 'swift' ? 'Circle AI Swift' : 'Circle AI Core';
-            }
+            const modelNames = {
+                core: 'Circle AI Core',
+                swift: 'Circle AI Swift',
+                swift2o: 'Circle AI Swift 2o'
+            };
+            if (btnLabel) btnLabel.textContent = modelNames[modelVal] || modelNames.swift2o;
             const opts = document.querySelectorAll('.model-option');
             opts.forEach(opt => opt.classList.remove('selected'));
             const targetOpt = document.querySelector(`.model-option[data-model="${modelVal}"]`);
-            if (targetOpt) {
-                targetOpt.classList.add('selected');
-            }
+            if (targetOpt) targetOpt.classList.add('selected');
         }
 
         /*******************************************************
@@ -11509,118 +12027,178 @@ settingsBtn.addEventListener('click', toggleSettings);
             utilityButtons.classList.toggle('prompt-hidden', hasPrompt);
         }
 
+        function ensureKnowledgeAnswerHeading(responseData, markdown) {
+            if (!responseData || responseData.isConversational || responseData.intentId === 'student_wellbeing') {
+                return markdown;
+            }
+
+            const content = String(markdown || '').trim();
+            if (!content) return content;
+            const firstLine = content.split('\n').find(line => line.trim())?.trim() || '';
+            if (/^#{1,3}\s/.test(firstLine) || /^<h[1-3][\s>]/i.test(firstLine)) {
+                return content;
+            }
+
+            // Bring older one-line answers into the same clear structure as newer entries.
+            const titles = {
+                what_is_circle: 'What Is Circle AI?',
+                parent_campus_visit: 'Campus Visits and Parents',
+                question_pattern: 'Examination Question Pattern',
+                msq_marking_scheme: 'MSQ Marking Scheme',
+                passing_criteria: 'Passing Criteria and Grading',
+                faculty_bc: 'Business Communication Faculty',
+                faculty_bm: 'Business Mathematics Faculty',
+                faculty_cab: 'Computer Applications for Business Faculty',
+                faculty_msm: 'Marketing and Sales Management Faculty',
+                faculty_eb: 'Entrepreneurship Basics Faculty',
+                faculty_general: 'Faculty and Instructors',
+                recordings_bc: 'Business Communication Recordings',
+                recordings_bm: 'Business Mathematics Recordings',
+                recordings_cab: 'Computer Applications for Business Recordings',
+                recordings_msm: 'Marketing and Sales Management Recordings',
+                recordings_eb: 'Entrepreneurship Basics Recordings',
+                recordings_general: 'Course Recordings and Missed Classes',
+                bba_connect_fees: 'BBA Connect: Participation Details',
+                end_term_exam_allowed_items: 'End-Term Examination: Permitted Items',
+                business_mathematics_onscreen_calculator: 'Business Mathematics: On-Screen Calculator',
+                end_term_syllabus: 'End-Term Examination Syllabus',
+                mid_term_syllabus: 'Mid-Term Examination Syllabus',
+                material_pages_to_study: 'How Much of the Study Material Should You Prepare?',
+                practice_handbooks: 'The Circle Practice Handbooks',
+                course_resources: 'Course Resources and Study Materials',
+                live_doubt_sessions: 'Live Doubt Session Links',
+                about_bba_circle: 'About BBA Circle',
+                fallback: 'A Quick Note'
+            };
+
+            const heading = titles[responseData.intentId];
+            return heading ? `### ${heading}\n\n${content}` : content;
+        }
+
         async function handleChatSubmission() {
             if (isProcessing) return;
-            
+
             const chatInput = document.getElementById('chat-input');
             const query = chatInput.value.trim();
             if (!query) return;
-            // Stop any ongoing speech when a new query is submitted
-            if ('speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-            }
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-            chatInput.value = "";
+            chatInput.value = '';
             stopGreetingRotation();
-            
+
             if (!isChatMode) {
                 document.body.classList.add('chat-active');
                 document.getElementById('glow-spinner-elem').classList.remove('glow-spinner-reset');
-                
                 setTimeout(() => {
                     document.getElementById('new-chat-btn').classList.remove('hidden');
                 }, 600);
-                
                 isChatMode = true;
                 document.getElementById('app-new-chat-btn').classList.add('visible');
             }
             syncAskUtilityVisibility();
-            
             logAskPromptToGoogleSheets(query);
 
-            const responseData = matchIntent(query);
-            if (!responseData.isConversational) registerCircleBundlePrompt();
+            let currentModel = getPreference('circleSelectedModel', 'swift2o');
+            if (!['core', 'swift', 'swift2o'].includes(currentModel)) currentModel = 'swift2o';
+            const isSwift2o = currentModel === 'swift2o';
 
             isProcessing = true;
-
             appendUserMessage(query);
-            // User intentionally submitted, so hard scroll down is appropriate here
             scrollToBottom();
-            
+
             const processStartTime = performance.now();
-
             const dotId = 'dot-' + Date.now();
-            appendThinkingDot(dotId);
-            scrollToBottom();
+            let responseData;
+            let thinkingUI = null;
 
-            // Check selected model
-            let currentModel = getPreference('circleSelectedModel', 'swift');
-            if (currentModel !== 'swift' && currentModel !== 'core') {
-                currentModel = 'swift';
-            }
-
-            // Natural conversation should feel immediate regardless of selected model.
-            // Academic responses retain the existing Swift/Core timing behaviour.
-            if (responseData.isConversational) {
-                await sleep(220);
-            } else if (currentModel === 'swift') {
-                await sleep(500);
+            if (isSwift2o) {
+                thinkingUI = appendSwiftThinkingCard(dotId);
+                scrollToBottom();
+                responseData = await runSwift2oLocalWorkflow(query, thinkingUI);
             } else {
-                await sleep(6000);
+                responseData = matchIntent(query);
+                appendThinkingDot(dotId);
+                scrollToBottom();
+                if (responseData.isConversational) {
+                    await sleep(220);
+                } else if (currentModel === 'swift') {
+                    await sleep(500);
+                } else {
+                    await sleep(6000);
+                }
+                const legacyDot = document.getElementById(dotId);
+                if (legacyDot) legacyDot.remove();
             }
 
-            document.getElementById(dotId).remove();
-            
+            if (!responseData.isConversational) registerCircleBundlePrompt();
+
             const processEndTime = performance.now();
             const elapsedSeconds = ((processEndTime - processStartTime) / 1000).toFixed(2);
-            
+            if (thinkingUI) thinkingUI.setFinished(elapsedSeconds);
+
+            const isWritingMode = isSwift2o && responseData.intentId === 'fallback';
+            if (isWritingMode) {
+                responseData = {
+                    ...responseData,
+                    markdown: buildSwift2oWritingDraft(query),
+                    sources: [],
+                    isWritingMode: true
+                };
+            }
+
             const aiContainer = document.createElement('div');
             aiContainer.className = 'msg-ai font-conversational';
             document.getElementById('chat-container').appendChild(aiContainer);
 
-            const personalizedMarkdown = formatText(responseData.markdown, userName);
-            let finalCombinedMarkdown = personalizedMarkdown;
-            
-            if (!responseData.isConversational && responseData.intentId !== 'student_wellbeing') {
-                const recIdx = Math.floor(Math.random() * circleRecommendations.length);
-                const recommendationText = circleRecommendations[recIdx];
-                finalCombinedMarkdown += "\n\n" + recommendationText;
+            let finalCombinedMarkdown = '';
+            if (isWritingMode) {
+                finalCombinedMarkdown = responseData.markdown;
+                // Reuse the existing fallback wording, changing only its final next-step:
+                // Swift 2o has already prepared a shareable question for the student.
+                const writingIntro = formatText(buildSwift2oWritingFallbackIntro(), userName);
+                await typewriteHTML(aiContainer, parseBasicMarkdown(writingIntro), currentModel);
+                await appendSwift2oWritingBlock(aiContainer, finalCombinedMarkdown, currentModel);
+            } else {
+                const personalizedMarkdown = formatText(responseData.markdown, userName);
+                finalCombinedMarkdown = personalizedMarkdown;
+
+                if (!responseData.isConversational && responseData.intentId !== 'student_wellbeing') {
+                    const recIdx = Math.floor(Math.random() * circleRecommendations.length);
+                    finalCombinedMarkdown += '\n\n### Need more help?\n\n' + circleRecommendations[recIdx];
+                }
+
+                finalCombinedMarkdown = ensureKnowledgeAnswerHeading(responseData, finalCombinedMarkdown);
+
+                await typewriteHTML(aiContainer, parseBasicMarkdown(finalCombinedMarkdown), currentModel);
             }
 
-            await typewriteHTML(aiContainer, parseBasicMarkdown(finalCombinedMarkdown));
-            
-            if (responseData.intentId === 'student_wellbeing' && responseData.severity === 'general') {
+            if (!isWritingMode && responseData.intentId === 'student_wellbeing' && responseData.severity === 'general') {
                 const dlBtnContainer = document.createElement('div');
                 dlBtnContainer.className = 'sources-container font-ui';
-                
                 const dlBtn = document.createElement('button');
                 dlBtn.className = 'source-btn font-ui';
                 dlBtn.innerHTML = 'Try Dream Labs &rarr;';
-                
                 dlBtn.onclick = async () => {
                     dlBtnContainer.remove();
-                    isProcessing = true; 
+                    isProcessing = true;
                     await startDreamLabsFlow(aiContainer);
                     isProcessing = false;
                 };
-                
                 dlBtnContainer.appendChild(dlBtn);
                 dlBtnContainer.style.opacity = '0';
                 dlBtnContainer.style.transition = 'opacity 0.8s ease';
                 aiContainer.appendChild(dlBtnContainer);
-                
                 void dlBtnContainer.offsetWidth;
                 dlBtnContainer.style.opacity = '1';
                 smartScrollToBottom();
             }
 
-            if (responseData.sources && responseData.sources.length > 0) {
+            if (!isWritingMode && responseData.sources && responseData.sources.length > 0) {
                 appendSources(aiContainer, responseData.sources);
                 smartScrollToBottom();
             }
-            
-            // Only add metadata to normal answers (not Dream Labs triggers to avoid messy UI during terminal flow)
-            if (!responseData.isConversational &&
+
+            if (!isWritingMode && !responseData.isConversational &&
                 (responseData.intentId !== 'student_wellbeing' || responseData.severity === 'severe')) {
                 appendResponseMetadata(aiContainer, elapsedSeconds, finalCombinedMarkdown, currentModel);
                 smartScrollToBottom();
@@ -11647,6 +12225,398 @@ settingsBtn.addEventListener('click', toggleSettings);
             div.className = 'msg-user font-conversational';
             div.textContent = text;
             document.getElementById('chat-container').appendChild(div);
+        }
+
+        const CIRCLE_BBA_WHATSAPP_GROUP = 'https://chat.whatsapp.com/HPvD6l3vpgkF9ABUZXS3My';
+
+        function appendSwiftThinkingCard(id) {
+            const card = document.createElement('section');
+            card.className = 'swift-thinking-card';
+            card.id = id;
+            card.setAttribute('aria-label', 'Circle AI Swift 2o progress');
+
+            const header = document.createElement('div');
+            header.className = 'swift-thinking-head';
+
+            const pulse = document.createElement('span');
+            pulse.className = 'swift-thinking-pulse';
+            pulse.setAttribute('aria-hidden', 'true');
+            pulse.innerHTML = '<i></i>';
+
+            const copy = document.createElement('div');
+            copy.className = 'swift-thinking-copy';
+            const title = document.createElement('div');
+            title.className = 'swift-thinking-title';
+            title.textContent = 'Circle AI Swift 2o thinking';
+            const subtitle = document.createElement('div');
+            subtitle.className = 'swift-thinking-subtitle';
+            subtitle.textContent = 'Let me look into your question';
+            copy.append(title, subtitle);
+
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.className = 'swift-thinking-toggle';
+            toggle.setAttribute('aria-label', 'Expand response process');
+            toggle.setAttribute('aria-expanded', 'false');
+            toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+            header.append(pulse, copy, toggle);
+
+            const details = document.createElement('div');
+            details.className = 'swift-thinking-details';
+            details.hidden = true;
+
+            const stepLabels = [
+                'What exactly is the student asking, and what do they need help with?',
+                'Let me look through the BBA programme information and study resources for the relevant details.',
+                'Do the details I found support a clear and reliable answer?'
+            ];
+            const rows = stepLabels.map((label, index) => {
+                const row = document.createElement('div');
+                row.className = 'swift-thinking-step';
+                const mark = document.createElement('span');
+                mark.className = 'swift-thinking-step-mark';
+                mark.setAttribute('aria-hidden', 'true');
+                const labelNode = document.createElement('span');
+                labelNode.className = 'swift-thinking-step-label';
+                labelNode.textContent = label;
+                const status = document.createElement('span');
+                status.className = 'swift-thinking-status';
+                status.textContent = 'Waiting';
+                row.append(mark, labelNode, status);
+                details.appendChild(row);
+                return { row, labelNode, status };
+            });
+
+            const note = document.createElement('div');
+            note.className = 'swift-thinking-note';
+            note.textContent = 'I’m walking through the steps I use to understand the question, find relevant BBA information and check the details before sharing an answer.';
+            details.appendChild(note);
+
+            toggle.addEventListener('click', () => {
+                const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+                toggle.setAttribute('aria-expanded', String(expanded));
+                toggle.setAttribute('aria-label', expanded ? 'Collapse response process' : 'Expand response process');
+                details.hidden = !expanded;
+            });
+
+            card.append(header, details);
+            document.getElementById('chat-container').appendChild(card);
+
+            return {
+                setStep(index, state) {
+                    const item = rows[index];
+                    if (!item) return;
+                    item.row.classList.remove('is-active', 'is-complete', 'is-unmatched');
+                    if (state === 'active') {
+                        item.row.classList.add('is-active');
+                        item.status.textContent = 'In progress';
+                    } else if (state === 'complete') {
+                        item.row.classList.add('is-complete');
+                        item.status.textContent = 'Complete';
+                    } else if (state === 'unmatched') {
+                        item.row.classList.add('is-unmatched');
+                        item.status.textContent = 'No match';
+                    } else {
+                        item.status.textContent = 'Waiting';
+                    }
+                },
+                setLabel(index, value) {
+                    if (rows[index]) rows[index].labelNode.textContent = value;
+                },
+                setDetail(value) {
+                    note.textContent = value;
+                },
+                setFinished(timeSeconds) {
+                    pulse.style.display = 'none';
+                    title.textContent = 'I’ve got an answer';
+                    subtitle.textContent = `Ready to read · ${timeSeconds}s`; 
+                    toggle.setAttribute('aria-label', 'Show thinking steps');
+                },
+                remove() { card.remove(); }
+            };
+        }
+
+        function verifySwift2oResponse(responseData) {
+            if (!responseData) {
+                return { matched: false, message: 'No response data was returned.' };
+            }
+            if (responseData.intentId === 'fallback') {
+                return {
+                    matched: false,
+                    message: 'I could not find a reliable answer yet, so I’m preparing a message you can share with your peers.'
+                };
+            }
+            if (responseData.isConversational) {
+                return {
+                    matched: true,
+                    message: 'I recognised this as a conversational message and chose a suitable reply.'
+                };
+            }
+
+            const intent = Array.isArray(knowledgeBase)
+                ? knowledgeBase.find(item => item.id === responseData.intentId)
+                : null;
+            if (!intent) {
+                return { matched: false, message: 'I could not confidently connect this answer to the information I found.' };
+            }
+
+            let storedAnswer = intent.markdown || '';
+            if (responseData.severity === 'severe' && intent.markdown_severe) {
+                storedAnswer = intent.markdown_severe;
+            } else if (responseData.severity === 'general' && intent.markdown_general) {
+                storedAnswer = intent.markdown_general;
+            }
+
+            const answerMatchesEntry = Boolean(storedAnswer && String(responseData.markdown || '').includes(storedAnswer));
+            const references = Array.isArray(responseData.sources) ? responseData.sources : [];
+            const referencesValid = references.every(source => {
+                try { return new URL(source.url, window.location.href).protocol === 'https:'; }
+                catch (_) { return false; }
+            });
+
+            if (!answerMatchesEntry || !referencesValid) {
+                return {
+                    matched: false,
+                    message: 'I could not confirm that all the details in this answer were consistent.'
+                };
+            }
+
+            return {
+                matched: true,
+                message: references.length
+                    ? 'The answer matches the relevant programme information, and its links are ready to open.'
+                    : 'The answer matches the relevant programme information I found.'
+            };
+        }
+
+        async function runSwift2oLocalWorkflow(query, thinkingUI) {
+            const promptLength = String(query || '').length;
+            // Swift 2o uses a consistent 3–4 second presentation window, scaled gently
+            // by prompt length. These are visible local processing stages, not hidden thoughts.
+            const totalDuration = 3000 + Math.min(1000, Math.round(promptLength * 5));
+            const firstStepDuration = Math.round(totalDuration * 0.24);
+            const secondStepDuration = Math.round(totalDuration * 0.46);
+            const finalStepDuration = totalDuration - firstStepDuration - secondStepDuration;
+
+            thinkingUI.setDetail('I’ve got a new question. First, what is the student really trying to find out? I’m narrowing it down so I can focus on the information that will actually help.');
+            thinkingUI.setStep(0, 'active');
+            await sleep(firstStepDuration);
+            thinkingUI.setStep(0, 'complete');
+            thinkingUI.setStep(1, 'active');
+            thinkingUI.setDetail('Now let me look through the BBA programme details, academic updates and study resources. I’m considering the full question, not just matching one or two words, so I choose the information that fits best.');
+
+            // This performs the existing local conversation-rule / knowledge-base match.
+            const responseData = matchIntent(query);
+            if (responseData.isConversational) {
+                thinkingUI.setLabel(1, 'I’m choosing a natural reply.');
+                thinkingUI.setDetail('This sounds like a quick conversation rather than an academic question. Let me choose a reply that fits the way the student has spoken.');
+                thinkingUI.setLabel(2, 'I’m checking the reply.');
+            }
+            await sleep(secondStepDuration);
+            thinkingUI.setStep(1, 'complete');
+            thinkingUI.setStep(2, 'active');
+            thinkingUI.setDetail('I’ve found the information that seems most relevant. Before sharing it, let me check that the key details agree and that any links are safe to open.');
+
+            // This checks the selected answer against its stored entry and references.
+            const verification = verifySwift2oResponse(responseData);
+            await sleep(finalStepDuration);
+            thinkingUI.setStep(2, verification.matched ? 'complete' : 'unmatched');
+            if (responseData.intentId === 'fallback') {
+                thinkingUI.setDetail('I couldn’t find information I can confidently use to answer this. I don’t want to guess, so I’m turning the student’s question into a message they can share with BBA Circle.');
+            } else if (verification.matched) {
+                thinkingUI.setDetail('The details I found support this answer. I’ve checked the key information and can now share it.');
+            } else {
+                thinkingUI.setDetail('I couldn’t confirm a reliable answer from the information available to me, so I won’t present a guess as a programme fact.');
+            }
+
+            return responseData;
+        }
+
+        function cleanSwift2oWritingPrompt(prompt) {
+            let clean = String(prompt || '')
+                .replace(/[\r\n\t\u00a0]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            // Remove greetings at the beginning, including greetings addressed to
+            // BBA Circle, guys, everyone, or the group. Repeat for stacked greetings.
+            const greetingPrefix = /^(?:(?:good\s+(?:morning|afternoon|evening|day)|morning|afternoon|evening|hi+|hello+|hey+|hiya|namaste|namaskar)\b[\s,.:;!'-]*)+/i;
+            const groupSalutation = /^(?:(?:guys|everyone|everybody|all|team|friends|bba\s+circle)\b[\s,.:;!'-]*)+/i;
+            for (let i = 0; i < 5; i++) {
+                const previous = clean;
+                clean = clean.replace(greetingPrefix, '').trim();
+                clean = clean.replace(groupSalutation, '').trim();
+                if (clean === previous) break;
+            }
+
+            // Remove a standalone greeting accidentally added as the final sentence,
+            // without stripping words such as "hello" when they are part of a question.
+            clean = clean.replace(/([.!?])\s+(?:good\s+(?:morning|afternoon|evening|day)|morning|afternoon|evening|hi+|hello+|hey+|namaste|namaskar)(?:\s+(?:guys|everyone|team|friends|bba\s+circle))?[!.,?]*$/i, '$1').trim();
+            clean = clean.replace(/^[,;:!?\s]+|[,;:\s]+$/g, '').trim();
+
+            return clean || 'I have a question and would appreciate some guidance.';
+        }
+
+        function buildSwift2oWritingFallbackIntro() {
+            const existingFallback = String(fallbackResponse.markdown || '');
+            const originalOpening = existingFallback.split(/\n\nFor questions outside my current knowledge base/i)[0];
+            const nextStep = `Rather than leave you without a next step, I’ve drafted a message below that you can share in **[BBA Circle](${CIRCLE_BBA_WHATSAPP_GROUP})** to ask your peers and get help with your doubt.`;
+            return `${originalOpening}\n\n${nextStep}`;
+        }
+
+        function buildSwift2oWritingDraft(prompt) {
+            const hour = new Date().getHours();
+            const period = hour < 12 ? 'morning' : (hour < 17 ? 'afternoon' : 'evening');
+            const greetings = {
+                morning: [
+                    'Good morning, guys!',
+                    'A very good morning, guys!',
+                    'Morning, guys!'
+                ],
+                afternoon: [
+                    'Good afternoon, guys!',
+                    'A very good afternoon, guys!',
+                    'Hey guys, good afternoon!'
+                ],
+                evening: [
+                    'Good evening, guys!',
+                    'A very good evening, guys!',
+                    'Hey guys, good evening!'
+                ]
+            };
+            const closings = [
+                'Thank you in advance for helping me clear this doubt.',
+                'I’d really appreciate your explanation. Thank you!',
+                'Thanks for taking the time to help me understand this.',
+                'Your guidance would mean a lot. Thank you in advance!',
+                'I’ll be grateful for any help or explanation. Thank you!'
+            ];
+            const hearts = ['❤️', '🩷', '🧡', '💛', '💚', '🩵', '💙', '💜', '🤍', '🤎', '🖤'];
+            const pick = list => list[Math.floor(Math.random() * list.length)];
+            const previousHeart = buildSwift2oWritingDraft.lastHeart || '';
+            const availableHearts = hearts.filter(heart => heart !== previousHeart);
+            const heart = pick(availableHearts.length ? availableHearts : hearts);
+            buildSwift2oWritingDraft.lastHeart = heart;
+
+            // Keep the final draft to one natural paragraph and avoid repeating
+            // any greeting that was already included in the student's prompt.
+            const cleanedPrompt = cleanSwift2oWritingPrompt(prompt);
+            return `${pick(greetings[period])} ${cleanedPrompt} ${pick(closings)} ${heart}`
+                .replace(/[\s\u00a0]+/g, ' ')
+                .trim();
+        }
+
+        async function copySwift2oDraft(text) {
+            const value = String(text || '');
+            if (!value.trim()) return false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(value);
+                    return true;
+                }
+            } catch (_) {}
+
+            const helper = document.createElement('textarea');
+            helper.value = value;
+            helper.setAttribute('readonly', '');
+            helper.style.position = 'fixed';
+            helper.style.left = '-9999px';
+            helper.style.top = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            let copied = false;
+            try { copied = document.execCommand('copy'); } catch (_) { copied = false; }
+            helper.remove();
+            return copied;
+        }
+
+        async function typewriteSwift2oDraft(editor, draftText, model = 'swift2o') {
+            const profiles = {
+                core: { duration: 1450, interval: 16, maxChunk: 16 },
+                swift: { duration: 850, interval: 12, maxChunk: 20 },
+                swift2o: { duration: 650, interval: 10, maxChunk: 24 }
+            };
+            const profile = profiles[model] || profiles.swift2o;
+            const text = String(draftText || '').replace(/[\r\n\t\u00a0]+/g, ' ').replace(/\s+/g, ' ').trim();
+            const frames = Math.max(1, Math.ceil(profile.duration / profile.interval));
+            const chunkSize = Math.max(1, Math.min(profile.maxChunk, Math.ceil(text.length / frames)));
+            editor.value = '';
+            editor.readOnly = true;
+            for (let index = 0; index < text.length; index += chunkSize) {
+                editor.value += text.slice(index, index + chunkSize);
+                editor.scrollTop = editor.scrollHeight;
+                await sleep(profile.interval);
+            }
+            editor.readOnly = false;
+        }
+
+        async function appendSwift2oWritingBlock(container, draftText, model = 'swift2o') {
+            const card = document.createElement('section');
+            card.className = 'swift-writing-block';
+            card.setAttribute('aria-label', 'Editable WhatsApp message draft');
+
+            const top = document.createElement('div');
+            top.className = 'swift-writing-topline';
+            const label = document.createElement('div');
+            label.className = 'swift-writing-label';
+            label.textContent = 'Circle AI Swift 2o';
+            top.append(label);
+
+            const heading = document.createElement('h3');
+            heading.className = 'swift-writing-title';
+            heading.textContent = 'Your message is ready to review';
+            const description = document.createElement('p');
+            description.className = 'swift-writing-description';
+            description.textContent = 'This message draft from Circle AI may contain mistakes. Please review it before sending.';
+
+            const editor = document.createElement('textarea');
+            editor.className = 'swift-writing-textarea';
+            editor.value = '';
+            editor.setAttribute('aria-label', 'Edit your BBA Circle WhatsApp message');
+            editor.spellcheck = true;
+            editor.readOnly = true;
+
+            const actions = document.createElement('div');
+            actions.className = 'swift-writing-actions';
+
+            const buttons = document.createElement('div');
+            buttons.className = 'swift-writing-buttons';
+            const copyButton = document.createElement('button');
+            copyButton.type = 'button';
+            copyButton.className = 'swift-writing-action';
+            copyButton.textContent = 'Copy message';
+            copyButton.addEventListener('click', async () => {
+                const copied = await copySwift2oDraft(editor.value);
+                showToast(copied ? 'Message copied.' : 'Could not copy automatically. Select and copy the message.');
+            });
+
+            const sendButton = document.createElement('button');
+            sendButton.type = 'button';
+            sendButton.className = 'swift-writing-action primary';
+            sendButton.textContent = 'Send to BBA Circle';
+            sendButton.addEventListener('click', () => {
+                const currentDraft = editor.value.trim();
+                if (!currentDraft) {
+                    showToast('Write a message before opening WhatsApp.');
+                    return;
+                }
+
+                // WhatsApp's share link opens the recipient picker with this text prefilled.
+                // The student selects BBA Circle and presses Send; a group invite URL
+                // cannot programmatically populate a specific group's composer.
+                const shareUrl = 'https://wa.me/?text=' + encodeURIComponent(currentDraft);
+                const shareWindow = window.open(shareUrl, '_blank');
+                if (shareWindow) shareWindow.opener = null;
+                showToast('Your message is ready in WhatsApp. Choose BBA Circle and press Send.');
+            });
+
+            buttons.append(copyButton, sendButton);
+            actions.append(buttons);
+            card.append(top, heading, description, editor, actions);
+            container.appendChild(card);
+            await typewriteSwift2oDraft(editor, draftText, model);
+            smartScrollToBottom();
         }
 
         function appendThinkingDot(id) {
@@ -11722,7 +12692,7 @@ settingsBtn.addEventListener('click', toggleSettings);
             
             const modelCapsule = document.createElement('div');
             modelCapsule.className = 'meta-capsule';
-            const modelLabel = (modelUsed === 'swift') ? 'Circle AI Swift' : 'Circle AI Core';
+            const modelLabel = modelUsed === 'swift2o' ? 'Circle AI Swift 2o' : (modelUsed === 'swift' ? 'Circle AI Swift' : 'Circle AI Core');
             modelCapsule.textContent = modelLabel;
             
             const timeCapsule = document.createElement('div');
@@ -13190,236 +14160,493 @@ setInterval(() => {
 
         /*******************************************************
          * 11. INTENT MATCHING ENGINE (No Backend/API)
+         * Normalizes common Hinglish, shorthand, spelling variants and
+         * word-order differences before searching the complete knowledge base.
          *******************************************************/
+        function normalizeIntentText(value) {
+            let text = String(value || '')
+                .normalize('NFKD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[’‘`]/g, "'")
+                .replace(/&/g, ' and ')
+                .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+                .replace(/'/g, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+
+            text = text
+                // Semester shorthand and ordinal forms.
+                .replace(/\b(?:second|2nd)\s*(?:sem|semester)\b/g, 'semester 2')
+                .replace(/\b(?:first|1st)\s*(?:sem|semester)\b/g, 'semester 1')
+                .replace(/\b(?:third|3rd)\s*(?:sem|semester)\b/g, 'semester 3')
+                .replace(/\b(?:fourth|4th)\s*(?:sem|semester)\b/g, 'semester 4')
+                .replace(/\bsem(?:ester)?\s*(?:2nd|two|2)\b/g, 'semester 2')
+                .replace(/\bsem(?:ester)?\s*(?:1st|one|1)\b/g, 'semester 1')
+                .replace(/\bsem(?:ester)?\s*(?:3rd|three|3)\b/g, 'semester 3')
+                .replace(/\bsem(?:ester)?\s*(?:4th|four|4)\b/g, 'semester 4')
+                .replace(/\bsemester\s+(?:two|second)\b/g, 'semester 2')
+                .replace(/\bsemester\s+(?:one|first)\b/g, 'semester 1')
+                .replace(/\bsem2\b/g, 'semester 2')
+                .replace(/\bsem1\b/g, 'semester 1')
+                // Mid/end-semester language is used interchangeably with term language.
+                .replace(/\bmid[\s-]*term\b|\bmidterm\b|\bmid[\s-]*sem(?:ester)?\b/g, 'mid term')
+                .replace(/\bend[\s-]*term\b|\bendterm\b|\bend[\s-]*sem(?:ester)?\b/g, 'end term')
+                .replace(/\bquiz\s+(?:one|1st)\b/g, 'quiz 1')
+                .replace(/\bquiz\s+(?:two|2nd)\b/g, 'quiz 2')
+                .replace(/\bquiz\s+(?:three|3rd)\b/g, 'quiz 3')
+                .replace(/\bquiz\s+(?:four|4th)\b/g, 'quiz 4');
+
+            // Common Hindi/Hinglish question words and connective particles.
+            text = text
+                .replace(/\b(?:kab|kb)\b/g, 'when')
+                .replace(/\b(?:kya|kyaa)\b/g, 'what')
+                .replace(/\b(?:kaise|kaisey)\b/g, 'how')
+                .replace(/\b(?:kahan|kaha|kidhar)\b/g, 'where')
+                .replace(/\b(?:kitna|kitni|kitne)\b/g, 'how much')
+                .replace(/\b(?:kyun)\b/g, 'why')
+                .replace(/\b(?:hai|h)\b/g, 'is')
+                .replace(/\b(?:hain|hein|he)\b/g, 'are')
+                .replace(/\b(?:ka|ki|ke)\b/g, ' ')
+                .replace(/\b(?:mein|me)\b/g, 'in')
+                .replace(/\b(?:par)\b/g, 'on')
+                .replace(/\b(?:batao|btao|batana|bataye|bataiye)\b/g, 'show')
+                .replace(/\b(?:chahiye|chahie)\b/g, 'need')
+                .replace(/\b(?:mujhe|muje|mujhko)\b/g, 'i')
+                .replace(/\b(?:mera|meri|mere)\b/g, 'my')
+                .replace(/\b(?:aur)\b/g, 'and')
+                .replace(/\bmiss(?:ed)?\s+ho\s+gaya\b/g, 'missed')
+                .replace(/\bmiss(?:ed)?\s+ho\s+gayi\b/g, 'missed')
+                .replace(/\b(?:kaun|koun)\b/g, 'who')
+                .replace(/\b(?:kyu|kyun)\b/g, 'why')
+                .replace(/\b(?:zaruri|zaroori|jaruri|jaroori|compulsory)\b/g, 'mandatory')
+                .replace(/\b(?:karna|krna|kare|karo)\b/g, ' ')
+                .replace(/\b(?:padega|padta|padti)\b/g, 'need')
+                .replace(/\b(?:passing|passed)\b/g, 'pass')
+                .replace(/\b(?:2nd|second)\b/g, '2')
+                .replace(/\bbm\b/g, 'business mathematics')
+                .replace(/\bbc\b/g, 'business communication')
+                .replace(/\bcab\b/g, 'computer applications for business')
+                .replace(/\bmsm\b/g, 'marketing and sales management')
+                .replace(/\beb\b/g, 'entrepreneurship basics')
+                .replace(/\bmaths?\b/g, 'mathematics');
+
+            // Frequent spelling and typing variants found in student queries.
+            text = text
+                .replace(/\b(?:syallabus|sylabus|syllbus|sillabus|syallbus)\b/g, 'syllabus')
+                .replace(/\b(?:exm|xam|exaam)\b/g, 'exam')
+                .replace(/\b(?:assessmnt|assesment|assessement)\b/g, 'assessment')
+                .replace(/\b(?:faculity|facalty)\b/g, 'faculty')
+                .replace(/\b(?:managemntor|managementer)\b/g, 'managementor')
+                .replace(/\b(?:recodings|recordngs)\b/g, 'recordings')
+                .replace(/\b(?:vedio|vidoe|vdo)\b/g, 'video')
+                .replace(/\b(?:plz|pls)\b/g, 'please')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return text;
+        }
+
+        const INTENT_MATCH_STOP_WORDS = new Set([
+            'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+            'what', 'when', 'where', 'who', 'why', 'how', 'do', 'does', 'did',
+            'can', 'could', 'would', 'should', 'will', 'please', 'tell', 'show',
+            'me', 'my', 'your', 'you', 'i', 'we', 'they', 'it', 'this', 'that',
+            'of', 'for', 'to', 'and', 'or', 'in', 'on', 'at', 'from', 'about',
+            'with', 'as', 'have', 'has', 'had', 'there', 'any', 'all'
+        ]);
+
+        function normalizeIntentToken(token) {
+            const aliases = {
+                quizzes: 'quiz', notes: 'note', videos: 'video', lectures: 'lecture',
+                classes: 'class', sessions: 'session', resources: 'resource', fees: 'fee',
+                marks: 'mark', recordings: 'recording', examinations: 'examination',
+                assessments: 'assessment', requirements: 'requirement', dates: 'date',
+                pages: 'page', questions: 'question', topics: 'topic', modules: 'module',
+                results: 'result', semesters: 'semester'
+            };
+            return aliases[token] || token;
+        }
+
+        function getIntentTokens(value) {
+            return normalizeIntentText(value)
+                .split(/\s+/)
+                .filter(token => token && !INTENT_MATCH_STOP_WORDS.has(token))
+                .map(normalizeIntentToken);
+        }
+
+        function scoreIntentKeyword(normalizedQuery, queryTokens, rawKeyword) {
+            const normalizedKeyword = normalizeIntentText(rawKeyword);
+            if (!normalizedKeyword) return 0;
+
+            // Direct phrase matching remains the most reliable signal.
+            if ((' ' + normalizedQuery + ' ').includes(' ' + normalizedKeyword + ' ')) {
+                return normalizedKeyword.length + 18;
+            }
+
+            // Also accept a keyword when all its meaningful terms are present but
+            // the student has arranged them in a different order.
+            const keywordTokens = getIntentTokens(normalizedKeyword);
+            if (keywordTokens.length >= 2 && keywordTokens.every(token => queryTokens.includes(token))) {
+                return 18 + keywordTokens.length * 7 + Math.min(normalizedKeyword.length, 24) / 8;
+            }
+
+            return 0;
+        }
+
+        function getCourseSpecificIntent(normalizedQuery) {
+            const facultyCue = /\b(?:faculty|teacher|teach|teaches|teaching|taught|instructor|professor|who teaches|padhata|padhati|padhate)\b/.test(normalizedQuery);
+            const recordingCue = /\b(?:recorded|recording|recordings|lecture|lectures|playlist|missed)\b/.test(normalizedQuery);
+            if (!facultyCue && !recordingCue) return null;
+
+            const courses = [
+                { code: 'bc', pattern: /\b(?:business communication|bba111)\b/ },
+                { code: 'bm', pattern: /\b(?:business mathematics|mathematics|bba112)\b/ },
+                { code: 'cab', pattern: /\b(?:computer applications?|bba113)\b/ },
+                { code: 'msm', pattern: /\b(?:marketing|sales management|bba114)\b/ },
+                { code: 'eb', pattern: /\b(?:entrepreneurship|bba115)\b/ }
+            ];
+            const course = courses.find(item => item.pattern.test(normalizedQuery));
+            let intentId = null;
+
+            if (facultyCue) {
+                intentId = course ? 'faculty_' + course.code : 'faculty_general';
+            } else if (recordingCue) {
+                intentId = course ? 'recordings_' + course.code : 'recordings_general';
+            }
+
+            const intent = knowledgeBase.find(item => item.id === intentId);
+            return intent ? {
+                markdown: intent.markdown,
+                sources: intent.sources || [],
+                intentId: intent.id,
+                severity: 'none',
+                isConversational: false
+            } : null;
+        }
+
+        function getDirectAcademicIntent(normalizedQuery) {
+            const permittedItemsCue = /\b(?:carry|bring|take|allowed|permitted|water bottle|pen and pencil|pen|pencil)\b/.test(normalizedQuery);
+            const examContextCue = /\b(?:exam|examination|end term|mid term|test|assessment)\b/.test(normalizedQuery);
+            if (permittedItemsCue && examContextCue) {
+                const allowedIntent = knowledgeBase.find(item => item.id === 'end_term_exam_allowed_items');
+                if (allowedIntent) return {
+                    markdown: allowedIntent.markdown,
+                    sources: allowedIntent.sources || [],
+                    intentId: allowedIntent.id,
+                    severity: 'none',
+                    isConversational: false
+                };
+            }
+
+            const msqContext = /\b(?:msq|msqs|multiple select|multiple selection)\b/.test(normalizedQuery);
+            const msqMarkingCue = /\b(?:mark|marks|marked|marking|scoring|score|partial|incorrect|wrong|correct|selected|selection|evaluation)\b/.test(normalizedQuery);
+            if (msqContext && msqMarkingCue) {
+                const markingIntent = knowledgeBase.find(item => item.id === 'msq_marking_scheme');
+                if (markingIntent) return {
+                    markdown: markingIntent.markdown,
+                    sources: markingIntent.sources || [],
+                    intentId: markingIntent.id,
+                    severity: 'none',
+                    isConversational: false
+                };
+            }
+
+            const patternCue = /\b(?:mcq|mcqs|multiple choice|question pattern|exam pattern|question type|exam difficulty|paper difficulty)\b/.test(normalizedQuery);
+            if (patternCue) {
+                const patternIntent = knowledgeBase.find(item => item.id === 'question_pattern');
+                if (patternIntent) return {
+                    markdown: patternIntent.markdown,
+                    sources: patternIntent.sources || [],
+                    intentId: patternIntent.id,
+                    severity: 'none',
+                    isConversational: false
+                };
+            }
+            return null;
+        }
+
+        function getSemester2DateIntent(normalizedQuery) {
+            if (!/\bsemester 2\b/.test(normalizedQuery)) return null;
+            const asksForTiming = /\b(?:when|dates?|schedule|calendar|day|scheduled|start|begin|commence|end|finish|result|time)\b/.test(normalizedQuery);
+            if (!asksForTiming) return null;
+            const has = pattern => pattern.test(normalizedQuery);
+            let intentId = null;
+
+            if (has(/\bmid term\b/)) {
+                intentId = 'semester2_midterm_date';
+            } else if (has(/\bend term\b/)) {
+                intentId = 'semester2_endterm_date';
+            } else if (has(/\bquiz 1\b/)) {
+                intentId = 'semester2_quiz1_date';
+            } else if (has(/\bquiz 2\b/)) {
+                intentId = 'semester2_quiz2_date';
+            } else if (has(/\b(?:result|declaration)\b/)) {
+                intentId = 'semester2_results_date';
+            } else if (has(/\b(?:master class|live session|content release|course content)\b/)) {
+                intentId = 'semester2_masterclass_content_dates';
+            } else if (has(/\b(?:begin|start|commence|starting)\b/)) {
+                intentId = 'semester2_start_date';
+            } else if (has(/\b(?:end|finish|conclude|last day)\b/)) {
+                intentId = 'semester2_end_date';
+            } else if (has(/\b(?:all|full|complete|important|key)\b/) && has(/\b(?:dates?|schedule|calendar)\b/)) {
+                intentId = 'semester2_all_dates';
+            }
+
+            if (!intentId) return null;
+            const intent = knowledgeBase.find(item => item.id === intentId);
+            return intent ? {
+                markdown: intent.markdown,
+                sources: intent.sources || [],
+                intentId: intent.id,
+                severity: 'none',
+                isConversational: false
+            } : null;
+        }
+
         function matchIntent(query) {
             ensureAskDataLoaded();
 
-            // Exact conversational messages are handled before keyword scoring.
-            // Mixed messages such as "Hi, where are the notes?" continue to the
-            // academic matcher because they are not exact social expressions.
+            const normalizedQuery = normalizeIntentText(query);
+            const queryTokens = getIntentTokens(normalizedQuery);
+
+            // Keep the natural chat layer first so short social messages are not
+            // treated as knowledge-base searches.
             const naturalResponse = getNaturalConversationResponse(query);
             if (naturalResponse) return naturalResponse;
 
-            const normalizedQuery = query.toLowerCase().replace(/[^\w\s-]/gi, ' ');
-            let matchedIntents = [];
-            const conversationalIntentIds = new Set([
-                'casual_conversation',
-                'casual_intent',
-                'thanks_intent',
-                'goodbye_intent'
-            ]);
+            // Resolve clear Semester 2 date questions before broad syllabus intents.
+            const semesterDateResponse = getSemester2DateIntent(normalizedQuery);
+            if (semesterDateResponse) return semesterDateResponse;
+
+            // Resolve common course/faculty and missed-recording questions directly.
+            const courseResponse = getCourseSpecificIntent(normalizedQuery);
+            if (courseResponse) return courseResponse;
+
+            const directAcademicResponse = getDirectAcademicIntent(normalizedQuery);
+            if (directAcademicResponse) return directAcademicResponse;
+
+            // An affirmative reply to the Semester 2 date-table follow-up opens the summary.
+            const affirmative = normalizedQuery.trim();
+            const lastAssistantQuestion = normalizeIntentText(naturalConversationContext.lastAssistantQuestionText || '');
+            const acceptedAffirmatives = /^(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course|yes please|yeah please|haan|han|haanji|bilkul|theek hai|thik hai|ji haan|ha ji)(?:[.! ]|$)/;
+            if (acceptedAffirmatives.test(affirmative) &&
+                /important semester 2 dates|semester 2 dates in one table/.test(lastAssistantQuestion)) {
+                const dateSummary = knowledgeBase.find(intent => intent.id === 'semester2_all_dates');
+                if (dateSummary) return {
+                    markdown: dateSummary.markdown,
+                    sources: dateSummary.sources || [],
+                    intentId: dateSummary.id,
+                    severity: 'none',
+                    isConversational: false
+                };
+            }
+
+            const matchedIntents = [];
+            const conversationalIntentIds = new Set(['casual_conversation', 'casual_intent', 'thanks_intent', 'goodbye_intent']);
+            const hasTimingLanguage = /\b(?:when|date|dates|schedule|calendar|day|scheduled|time|kab)\b/.test(normalizedQuery);
+            const hasPracticeContext = /\b(?:practice|practise|handbook|question bank|worksheet|workbook|practice set)\b/.test(normalizedQuery);
+            const hasMsqContext = /\b(?:msq|multiple select|multiple selection|partial mark|marking scheme|wrong option|correct option)\b/.test(normalizedQuery);
 
             knowledgeBase.forEach(intent => {
-                // Legacy conversation entries remain in the data for compatibility,
-                // but are no longer scored as ordinary academic keyword intents.
                 if (conversationalIntentIds.has(intent.id)) return;
+
+                // Date intents are not applicable to syllabus-only questions.
+                if (/^semester2_.*(?:date|dates)$/.test(intent.id) && !hasTimingLanguage) return;
+                if (intent.id === 'semester2_all_dates' && !hasTimingLanguage) return;
+                if (intent.id === 'practice_handbooks' && !hasPracticeContext) return;
+                if (intent.id === 'msq_marking_scheme' && !hasMsqContext) return;
 
                 let score = 0;
                 let severity = 'none';
 
                 if (intent.id === 'student_wellbeing') {
-                    let isSevere = false;
-                    let isGeneral = false;
-
-                    intent.keywords_severe.forEach(kw => {
-                        let regex = new RegExp('\\b' + kw.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&') + '\\b', 'i');
-                        if (regex.test(normalizedQuery)) {
-                            score += kw.length;
-                            isSevere = true;
-                        }
+                    let severeScore = 0;
+                    let generalScore = 0;
+                    (intent.keywords_severe || []).forEach(keyword => {
+                        const matched = scoreIntentKeyword(normalizedQuery, queryTokens, keyword);
+                        severeScore = Math.max(severeScore, matched);
                     });
-
-                    intent.keywords_general.forEach(kw => {
-                        let regex = new RegExp('\\b' + kw.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&') + '\\b', 'i');
-                        if (regex.test(normalizedQuery)) {
-                            score += kw.length;
-                            isGeneral = true;
-                        }
+                    (intent.keywords_general || []).forEach(keyword => {
+                        const matched = scoreIntentKeyword(normalizedQuery, queryTokens, keyword);
+                        generalScore = Math.max(generalScore, matched);
                     });
-
-                    if (score > 0) {
-                        if (isSevere) {
-                            score += 10000;
-                            severity = 'severe';
-                        } else {
-                            score += 5000;
-                            severity = 'general';
-                        }
-                        matchedIntents.push({ intent: intent, score: score, severity: severity });
+                    if (severeScore > 0 || generalScore > 0) {
+                        severity = severeScore > 0 ? 'severe' : 'general';
+                        score = Math.max(severeScore, generalScore) + (severity === 'severe' ? 10000 : 5000);
                     }
                 } else {
-                    intent.keywords.forEach(kw => {
-                        if (normalizedQuery.includes(kw.toLowerCase())) {
-                            score += kw.length;
-                        }
+                    (Array.isArray(intent.keywords) ? intent.keywords : []).forEach(keyword => {
+                        const matched = scoreIntentKeyword(normalizedQuery, queryTokens, keyword);
+                        score += matched;
                     });
-                    if (score >= 3) {
-                        // Specific resource intents must outrank broad FAQ/resource matches.
-                        if (intent.id === 'msq_marking_scheme') score += 1000;
-                        if (intent.id === 'practice_handbooks') score += 2000;
-                        matchedIntents.push({ intent: intent, score: score, severity: severity });
-                    }
+                }
+
+                if (score > 0) {
+                    if (intent.id === 'msq_marking_scheme') score += 1000;
+                    if (intent.id === 'practice_handbooks') score += 2000;
+                    if (intent.id === 'semester2_practice_quizzes') score += 3200;
+                    if (intent.id === 'semester2_all_dates') score += 3200;
+                    if (intent.id.startsWith('semester2_')) score += 1200;
+                    if (intent.id === 'harvard_manage_mentor_modules') score += 1800;
+                    matchedIntents.push({ intent, score, severity });
                 }
             });
 
-            if (matchedIntents.length > 0) {
-                matchedIntents.sort((a, b) => b.score - a.score);
-
-                // Practice handbook queries should never be mixed with the generic
-                // Drive notes answer, even when the query also contains the word PDF.
-                if (matchedIntents[0].intent.id === 'practice_handbooks') {
-                    matchedIntents = matchedIntents.filter(m => m.intent.id !== 'course_resources');
-                }
-
-                let topMatches = [matchedIntents[0]];
-                if (matchedIntents.length > 1) {
-                    let secondMatch = matchedIntents[1];
-                    if (secondMatch.score >= 4 && secondMatch.intent.id !== topMatches[0].intent.id) {
-                        let topIsWellbeing = topMatches[0].intent.id === 'student_wellbeing';
-                        let secondIsWellbeing = secondMatch.intent.id === 'student_wellbeing';
-
-                        if (!topIsWellbeing && !secondIsWellbeing &&
-                            topMatches[0].intent.id !== 'msq_marking_scheme' &&
-                            topMatches[0].intent.id !== 'practice_handbooks') {
-                            topMatches.push(secondMatch);
-                        }
-                    }
-                }
-
-                topMatches.forEach(m => {
-                    if (m.intent.id === 'student_wellbeing') {
-                        m.intent.markdown = m.severity === 'severe'
-                            ? m.intent.markdown_severe
-                            : m.intent.markdown_general;
-                    }
-                });
-
-                let finalMarkdown = topMatches.map(m => m.intent.markdown).join('\n\n');
-                let finalSources = [];
-                topMatches.forEach(m => {
-                    if (m.intent.sources) finalSources = finalSources.concat(m.intent.sources);
-                });
-
-                return {
-                    markdown: finalMarkdown,
-                    sources: finalSources,
-                    intentId: topMatches[0].intent.id,
-                    severity: topMatches[0].severity,
-                    isConversational: false
-                };
+            if (!matchedIntents.length) {
+                return { ...fallbackResponse, intentId: 'fallback', severity: 'none', isConversational: false };
             }
 
-            return { ...fallbackResponse, intentId: 'fallback', severity: 'none', isConversational: false };
+            matchedIntents.sort((a, b) => b.score - a.score);
+            let candidateMatches = matchedIntents;
+            if (candidateMatches[0].intent.id === 'practice_handbooks') {
+                candidateMatches = candidateMatches.filter(match => match.intent.id !== 'course_resources');
+            }
+
+            const topMatches = [candidateMatches[0]];
+            const topIntentId = topMatches[0].intent.id;
+            const focused = topIntentId.startsWith('semester2_') || topIntentId === 'harvard_manage_mentor_modules';
+            if (!focused && candidateMatches.length > 1) {
+                const second = candidateMatches[1];
+                if (second.score >= 36 && second.intent.id !== topIntentId &&
+                    topIntentId !== 'student_wellbeing' && second.intent.id !== 'student_wellbeing' &&
+                    topIntentId !== 'msq_marking_scheme' && topIntentId !== 'practice_handbooks') {
+                    topMatches.push(second);
+                }
+            }
+
+            topMatches.forEach(match => {
+                if (match.intent.id === 'student_wellbeing') {
+                    match.intent.markdown = match.severity === 'severe'
+                        ? match.intent.markdown_severe
+                        : match.intent.markdown_general;
+                }
+            });
+
+            return {
+                markdown: topMatches.map(match => match.intent.markdown).join('\n\n'),
+                sources: topMatches.flatMap(match => match.intent.sources || []),
+                intentId: topMatches[0].intent.id,
+                severity: topMatches[0].severity,
+                isConversational: false
+            };
         }
 
         /*******************************************************
          * 12. MARKDOWN PARSER & TYPEWRITER ANIMATION
          *******************************************************/
         function parseBasicMarkdown(md) {
-            let html = md;
-            
-            // Protect anchor tags safely
+            let html = String(md || '');
+
+            // Convert the small Markdown subset used by the hardcoded knowledge base.
+            // Links and raw HTML tables are retained; paragraphs and lists are separated.
             html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color: #ffffff; text-decoration: underline;">$1</a>');
             html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
             html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
             html = html.replace(/`(.*?)`/g, '<code>$1</code>');
-            
-            let lines = html.split('\n');
-            let result = '';
-            let inList = false;
+            html = html.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
 
-            for (let i = 0; i < lines.length; i++) {
-                let line = lines[i].trim();
-                
-                if (line.startsWith('### ')) {
-                    if (inList) { result += '</ul>'; inList = false; }
+            const lines = html.split('\n');
+            let result = '';
+            let listType = null;
+            const closeList = () => {
+                if (listType) result += listType === 'ol' ? '</ol>' : '</ul>';
+                listType = null;
+            };
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                const unordered = line.match(/^[-*]\s+(.+)$/);
+                const ordered = line.match(/^\d+[.)]\s+(.+)$/);
+
+                if (!line) {
+                    closeList();
+                } else if (line.startsWith('### ')) {
+                    closeList();
                     result += `<h3>${line.substring(4)}</h3>`;
                 } else if (line.startsWith('## ')) {
-                    if (inList) { result += '</ul>'; inList = false; }
+                    closeList();
                     result += `<h2>${line.substring(3)}</h2>`;
                 } else if (line.startsWith('# ')) {
-                    if (inList) { result += '</ul>'; inList = false; }
+                    closeList();
                     result += `<h1>${line.substring(2)}</h1>`;
                 } else if (line.startsWith('> ')) {
-                    if (inList) { result += '</ul>'; inList = false; }
+                    closeList();
                     result += `<blockquote>${line.substring(2)}</blockquote>`;
-                } else if (line.startsWith('- ') || line.startsWith('* ')) {
-                    if (!inList) { result += '<ul>'; inList = true; }
-                    result += `<li>${line.substring(2)}</li>`;
-                } else if (line === '') {
-                    if (inList) { result += '</ul>'; inList = false; }
+                } else if (/^(?:---+|\*\*\*+)$/.test(line)) {
+                    closeList();
+                    result += '<hr>';
+                } else if (unordered || ordered) {
+                    const wantedType = ordered ? 'ol' : 'ul';
+                    if (listType !== wantedType) {
+                        closeList();
+                        result += wantedType === 'ol' ? '<ol>' : '<ul>';
+                        listType = wantedType;
+                    }
+                    result += `<li>${(unordered || ordered)[1]}</li>`;
                 } else if (line.startsWith('<')) {
-                    if (inList) { result += '</ul>'; inList = false; }
-                    result += line; // Direct HTML injection (e.g. <table>, <tr>, etc)
+                    closeList();
+                    result += line;
                 } else {
-                    if (inList) { result += '</ul>'; inList = false; }
+                    closeList();
                     result += `<p>${line}</p>`;
                 }
             }
-            if (inList) { result += '</ul>'; }
-            
-            // Remove empty paragraph tags that might occur
-            result = result.replace(/<p><\/p>/g, '');
-            
-            return result;
+            closeList();
+            return result.replace(/<p><\/p>/g, '');
         }
 
-        async function typewriteHTML(container, htmlString) {
-            let currentHTML = "";
-            let i = 0;
-            const MAX_RENDER_TIME = 1400; // Leaves a 100ms safety margin to hit the 1.5s total target
-            const startTime = performance.now();
+        async function typewriteHTML(container, htmlString, model = 'swift') {
+            const profiles = {
+                core:   { duration: 1650, interval: 16, maxChunk: 20, punctuationPause: 22 },
+                swift:  { duration: 950,  interval: 12, maxChunk: 24, punctuationPause: 14 },
+                swift2o:{ duration: 760,  interval: 10, maxChunk: 28, punctuationPause: 10 }
+            };
+            const profile = profiles[model] || profiles.swift;
+            const template = document.createElement('template');
+            template.innerHTML = String(htmlString || '');
+            const totalTextLength = (template.content.textContent || '').length;
+            const targetFrames = Math.max(1, Math.ceil(profile.duration / profile.interval));
+            const chunkSize = Math.max(1, Math.min(profile.maxChunk, Math.ceil(totalTextLength / targetFrames)));
 
-            while (i < htmlString.length) {
-                // Determine scrolling condition BEFORE injecting the next chunk to prevent jumps overriding user intent
-                const nearBottom = isUserNearBottom();
+            container.replaceChildren();
 
-                if (htmlString[i] === '<') {
-                    let tag = "";
-                    while (htmlString[i] !== '>' && i < htmlString.length) {
-                        tag += htmlString[i];
-                        i++;
-                    }
-                    tag += '>';
-                    currentHTML += tag;
-                } else {
-                    currentHTML += htmlString[i];
-                    container.innerHTML = currentHTML;
-                    
-                    if (nearBottom) smartScrollToBottom();
-                    
-                    const elapsed = performance.now() - startTime;
-                    if (elapsed >= MAX_RENDER_TIME) {
-                        break; // Exhausted budget, flush instantly
-                    }
+            async function appendAnimatedNode(sourceNode, targetParent) {
+                if (sourceNode.nodeType === Node.TEXT_NODE) {
+                    const sourceText = sourceNode.textContent || '';
+                    const targetText = document.createTextNode('');
+                    targetParent.appendChild(targetText);
 
-                    // Variable typing speed for more natural feel
-                    let charDelay = 2 + Math.random() * 10; 
-                    if (['.', '!', '?'].includes(htmlString[i])) {
-                        charDelay += 40;
-                    } else if (htmlString[i] === ',') {
-                        charDelay += 20;
-                    } else if (htmlString[i] === ' ') {
-                        charDelay += 5;
+                    for (let index = 0; index < sourceText.length; index += chunkSize) {
+                        const chunk = sourceText.slice(index, index + chunkSize);
+                        const shouldScroll = isUserNearBottom();
+                        targetText.appendData(chunk);
+                        if (shouldScroll) smartScrollToBottom();
+
+                        let delay = profile.interval;
+                        if (/[.!?][\s\u00a0]*[”"')\]]?$/.test(chunk)) {
+                            delay += profile.punctuationPause;
+                        }
+                        await sleep(delay);
                     }
-                    
-                    // Clamp delay so we don't overshoot the total budget
-                    const remaining = MAX_RENDER_TIME - elapsed;
-                    if (charDelay > remaining) {
-                        charDelay = remaining;
-                    }
-                    
-                    if (charDelay > 0) {
-                        await sleep(charDelay);
-                    }
+                    return;
                 }
-                i++;
+
+                if (sourceNode.nodeType === Node.ELEMENT_NODE) {
+                    const clone = sourceNode.cloneNode(false);
+                    targetParent.appendChild(clone);
+                    for (const child of Array.from(sourceNode.childNodes)) {
+                        await appendAnimatedNode(child, clone);
+                    }
+                    return;
+                }
+
+                targetParent.appendChild(sourceNode.cloneNode(true));
             }
-            
-            // Final render injection
-            const finalNearBottom = isUserNearBottom();
-            container.innerHTML = htmlString;
-            if (finalNearBottom) smartScrollToBottom();
+
+            for (const child of Array.from(template.content.childNodes)) {
+                await appendAnimatedNode(child, container);
+            }
+            if (isUserNearBottom()) smartScrollToBottom();
         }
 
         /*******************************************************
