@@ -10419,8 +10419,9 @@ Thank you for learning and growing with The Circle.` ,
         }
 
 
-        /* Ask prompts must reach the Google Apps Script endpoint before Circle AI
-           processes them. This keeps cached/offline page access separate from live Ask use. */
+        /* Ask prompt logging runs as a background network request so Apps Script
+           latency never blocks local answer generation. The Ask UI still checks
+           navigator.onLine before accepting a prompt. */
         async function logAskPromptToGoogleSheets(prompt) {
             if (!prompt || !prompt.trim()) return false;
             return logToGoogleSheets({
@@ -12923,34 +12924,26 @@ settingsBtn.addEventListener('click', toggleSettings);
             // Give the browser a frame to paint the submitted message and dot.
             await new Promise(resolve => requestAnimationFrame(() => resolve()));
 
-            let promptLogged = false;
-            try {
-                promptLogged = await logAskPromptToGoogleSheets(query);
-            } catch (loggingError) {
-                console.warn('Ask prompt could not be submitted to Google Sheets.', loggingError);
-            }
-
-            if (!promptLogged) {
-                if (pendingDot && pendingDot.isConnected) pendingDot.remove();
-                if (userMessageNode && userMessageNode.isConnected) userMessageNode.remove();
-                if (!chatInput.value.trim()) chatInput.value = query;
-                syncAskUtilityVisibility();
-                showToast('Your prompt was not sent. Check your internet connection and try again.', 4500);
-                smartScrollToBottom();
-                isProcessing = false;
-                if (chatSubmit) {
-                    chatSubmit.disabled = false;
-                    chatSubmit.removeAttribute('aria-busy');
-                    chatSubmit.classList.remove('is-submitting');
+            // Start Google Sheets logging in the background. Do not await this request:
+            // a slow Apps Script/network response must never delay the selected model.
+            // The online check above remains in place, and a logging failure is reported
+            // without removing the student's message or blocking the answer.
+            void logAskPromptToGoogleSheets(query).then(promptLogged => {
+                if (!promptLogged) {
+                    console.warn('Ask prompt could not be submitted to Google Sheets.');
+                    showToast('Your response was generated, but the prompt could not be recorded. Check your connection.', 4500);
                 }
-                return;
-            }
+            }).catch(loggingError => {
+                console.warn('Ask prompt could not be submitted to Google Sheets.', loggingError);
+                showToast('Your response was generated, but the prompt could not be recorded. Check your connection.', 4500);
+            });
 
-            // Count model response time separately from the network logging wait.
+            // Start the model timer immediately after the message has rendered.
+            // This preserves Swift's 500 ms pause, Core's 6 s pause and Swift 2o's
+            // existing local workflow, independently of Google Sheets latency.
             const processStartTime = performance.now();
 
-            // The prompt is now logged. Continue with the selected model's existing
-            // response flow without making the student press Send again.
+            // Continue with the selected model's existing response flow immediately.
             let currentModel = getPreference('circleSelectedModel', 'swift2o');
             if (!['core', 'swift', 'swift2o'].includes(currentModel)) currentModel = 'swift2o';
             const isSwift2o = currentModel === 'swift2o';
