@@ -7374,7 +7374,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                         <button class="academic-predictor-submit" type="submit">Calculate my results</button>
                     </form>
                     <section id="academic-predictor-results" class="academic-predictor-results" aria-live="polite" hidden></section>
-                    <p class="academic-predictor-disclaimer">Your scores stay private. They're not accessible to anyone, not even Circle AI.</p>
+                    <p class="academic-predictor-disclaimer">Your scores stay private. They're not accessible to anyone, not even Circle Al.</p>
                 </div>
             </div>
         </div>
@@ -11036,6 +11036,7 @@ Thank you for learning and growing with The Circle.` ,
         }
 
         function openAcademicPredictor() {
+            if (!requireCircleInternet('Academic Predictor')) return;
             const modal = document.getElementById('academic-predictor-modal');
             if (!modal) return;
             const body = document.getElementById('academic-predictor-body');
@@ -11185,6 +11186,7 @@ Thank you for learning and growing with The Circle.` ,
 
         async function calculateAcademicPredictor(event) {
             if (event) event.preventDefault();
+            if (!requireCircleInternet('Academic Predictor')) return;
             const submitButton = document.querySelector('.academic-predictor-submit');
             if (submitButton && submitButton.disabled) return;
             const midtermInput = document.getElementById('academic-midterm-score');
@@ -11293,7 +11295,7 @@ Thank you for learning and growing with The Circle.` ,
                     <div style="height:7px;margin-top:12px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden"><div style="height:100%;width:${progressWidth}%;background:#fff;border-radius:99px"></div></div>
                     <div style="display:flex;justify-content:space-between;margin-top:5px;color:#858585;font-size:10px"><span>0</span><span>500 passing target</span><span>1,000</span></div>
                 </div>
-                                <p class="academic-predictor-disclaimer">Percentile ranges are estimated using publicly available information and anonymous, aggregated data from the Circle AI database. These are indicative estimates, not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
+                                <p class="academic-predictor-disclaimer">Percentile ranges are estimated using publicly available information and anonymous, aggregated data from the Circle Al database. These are indicative estimates, not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
             `;
             // Once results are ready, keep the title and close control in place,
             // while replacing the entry form with the result view.
@@ -11669,6 +11671,16 @@ Thank you for learning and growing with The Circle.` ,
             setTimeout(() => {
                 toast.classList.remove('show');
             }, duration);
+        }
+
+        // Gate features that need a live connection. The browser's online flag
+        // prevents offline use without adding a network request to every click.
+        function requireCircleInternet(feature, duration = 4500) {
+            if (navigator.onLine === false) {
+                showToast(`An internet connection is required to use ${feature}. Please reconnect and try again.`, duration);
+                return false;
+            }
+            return true;
         }
 
         function showReturningMotivationToast() {
@@ -12879,11 +12891,9 @@ settingsBtn.addEventListener('click', toggleSettings);
             const query = chatInput.value.trim();
             if (!query) return;
 
-            // Ask remains an online feature because every prompt must be logged.
-            // Fail immediately when the browser already knows it is offline.
-            if (navigator.onLine === false) {
+            // Ask is available only while the browser has an internet connection.
+            if (!requireCircleInternet('Ask')) {
                 triggerCircleHaptic(18);
-                showToast('Connect to the internet to send a prompt. Circle AI needs a connection to record it.', 4500);
                 return;
             }
 
@@ -13829,6 +13839,7 @@ setInterval(() => {
 
         function switchCircleMode(mode) {
             const askMode = mode !== 'learn';
+            if (!askMode && !requireCircleInternet('Learn')) return;
             document.body.classList.toggle('circle-ask-mode', askMode);
 
             if (!askMode) {
@@ -13904,7 +13915,7 @@ setInterval(() => {
          * LEARN ENGINE
          * ===================================================== */
         function scheduleLearnExperiencePreload() {
-            if (learnPreloadStarted) return;
+            if (learnPreloadStarted || navigator.onLine === false) return;
             const preload = () => preloadLearnExperience();
 
             // Use idle time where available so YouTube work never delays the Ask screen.
@@ -13916,7 +13927,7 @@ setInterval(() => {
         }
 
         function preloadLearnExperience() {
-            if (learnPreloadStarted) return;
+            if (learnPreloadStarted || navigator.onLine === false) return;
             learnPreloadStarted = true;
 
             const layer = document.getElementById('learn-layer');
@@ -13932,6 +13943,12 @@ setInterval(() => {
             if (window.YT && window.YT.Player) initializeLearnPlayer();
             else ensureLearnPlayerAPI();
         }
+
+        // If the app starts offline, initialise Learn only after connectivity returns.
+        window.addEventListener('online', scheduleLearnExperiencePreload);
+        window.addEventListener('offline', () => {
+            showToast('You are offline. Ask, Learn and Academic Predictor require an internet connection.', 5000);
+        });
 
         function preloadLearnPlaylistThumbnails(videoIds) {
             if (!Array.isArray(videoIds) || !videoIds.length) return;
