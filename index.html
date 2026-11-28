@@ -1124,6 +1124,9 @@
             transition: opacity 0.3s ease;
         }
         #chat-submit:hover { opacity: 1; }
+        #chat-submit:active { opacity: 1; transform: scale(.92); }
+        #chat-submit:disabled { cursor: wait; opacity: .68; }
+        #chat-submit.is-submitting { opacity: .72; }
 
         /* Source Buttons */
         .sources-container {
@@ -7371,7 +7374,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                         <button class="academic-predictor-submit" type="submit">Calculate my results</button>
                     </form>
                     <section id="academic-predictor-results" class="academic-predictor-results" aria-live="polite" hidden></section>
-                    <p class="academic-predictor-disclaimer">Your scores stay private. They're not accessible to anyone, not even Circle AI.</p>
+                    <p class="academic-predictor-disclaimer">Your scores stay private from other students and are not used by Circle AI in chat responses. To maintain Academic Predictor records, your name, Circle user ID, marks and submission timestamp are logged in a Google Sheet accessible to authorised editors.</p>
                 </div>
             </div>
         </div>
@@ -11289,7 +11292,7 @@ Thank you for learning and growing with The Circle.` ,
                     <div style="height:7px;margin-top:12px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden"><div style="height:100%;width:${progressWidth}%;background:#fff;border-radius:99px"></div></div>
                     <div style="display:flex;justify-content:space-between;margin-top:5px;color:#858585;font-size:10px"><span>0</span><span>500 passing target</span><span>1,000</span></div>
                 </div>
-                                <p class="academic-predictor-disclaimer">Percentile ranges are estimated using publicly available information and anonymous, aggregated data from the Circle AI database. These are indicative estimates, not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
+                                <p class="academic-predictor-disclaimer">Predictive percentile ranges are estimates based on the score bands currently configured in Circle AI. They are not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
             `;
             // Once results are ready, keep the title and close control in place,
             // while replacing the entry form with the result view.
@@ -12414,9 +12417,20 @@ const installBtn = document.getElementById('install-btn');
             chatInput.addEventListener('focus', stopGreetingRotation);
             chatInput.addEventListener('input', stopGreetingRotation);
 
+            // Give immediate tactile feedback on touch/mouse press rather than
+            // waiting for the click event or the Google Sheets network request.
+            chatSubmit.addEventListener('pointerdown', (event) => {
+                if (event.button !== 0 || isProcessing) return;
+                triggerCircleHaptic(18);
+            });
             chatSubmit.addEventListener('click', handleChatSubmission);
-            chatInput.addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') handleChatSubmission();
+            // keydown is more reliable than the deprecated keypress event and
+            // prevents held Enter keys from creating repeated submission attempts.
+            chatInput.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter' || event.isComposing || event.repeat || isProcessing) return;
+                event.preventDefault();
+                triggerCircleHaptic(18);
+                handleChatSubmission();
             });
 
             newChatBtn.addEventListener('click', () => {
@@ -12860,17 +12874,55 @@ settingsBtn.addEventListener('click', toggleSettings);
             if (isProcessing) return;
 
             const chatInput = document.getElementById('chat-input');
+            const chatSubmit = document.getElementById('chat-submit');
             const query = chatInput.value.trim();
             if (!query) return;
 
-            // Ask remains an online feature: require a live connection and a
-            // completed Google Apps Script fetch before showing an AI response.
+            // Ask remains an online feature because every prompt must be logged.
+            // Fail immediately when the browser already knows it is offline.
             if (navigator.onLine === false) {
+                triggerCircleHaptic(18);
                 showToast('Connect to the internet to send a prompt. Circle AI needs a connection to record it.', 4500);
                 return;
             }
 
             isProcessing = true;
+            if (chatSubmit) {
+                chatSubmit.disabled = true;
+                chatSubmit.setAttribute('aria-busy', 'true');
+                chatSubmit.classList.add('is-submitting');
+            }
+
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            chatInput.value = '';
+            stopGreetingRotation();
+
+            if (!isChatMode) {
+                document.body.classList.add('chat-active');
+                document.getElementById('glow-spinner-elem').classList.remove('glow-spinner-reset');
+
+                setTimeout(() => {
+                    document.getElementById('new-chat-btn').classList.remove('hidden');
+                }, 600);
+
+                isChatMode = true;
+                document.getElementById('app-new-chat-btn').classList.add('visible');
+            }
+            syncAskUtilityVisibility();
+
+            // Render the student's message and a loading indicator BEFORE starting
+            // the network request. Previously the UI waited for Google Sheets first,
+            // so a slow connection made Enter/Send appear not to register.
+            const userMessageNode = appendUserMessage(query);
+            scrollToBottom();
+
+            const dotId = 'dot-' + Date.now();
+            const pendingDot = appendThinkingDot(dotId);
+            scrollToBottom();
+
+            // Give the browser a frame to paint the submitted message and dot.
+            await new Promise(resolve => requestAnimationFrame(() => resolve()));
+
             let promptLogged = false;
             try {
                 promptLogged = await logAskPromptToGoogleSheets(query);
@@ -12879,37 +12931,33 @@ settingsBtn.addEventListener('click', toggleSettings);
             }
 
             if (!promptLogged) {
-                isProcessing = false;
+                if (pendingDot && pendingDot.isConnected) pendingDot.remove();
+                if (userMessageNode && userMessageNode.isConnected) userMessageNode.remove();
+                if (!chatInput.value.trim()) chatInput.value = query;
+                syncAskUtilityVisibility();
                 showToast('Your prompt was not sent. Check your internet connection and try again.', 4500);
+                smartScrollToBottom();
+                isProcessing = false;
+                if (chatSubmit) {
+                    chatSubmit.disabled = false;
+                    chatSubmit.removeAttribute('aria-busy');
+                    chatSubmit.classList.remove('is-submitting');
+                }
                 return;
             }
 
-            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            // Count model response time separately from the network logging wait.
+            const processStartTime = performance.now();
 
-            chatInput.value = '';
-            stopGreetingRotation();
-
-            if (!isChatMode) {
-                document.body.classList.add('chat-active');
-                document.getElementById('glow-spinner-elem').classList.remove('glow-spinner-reset');
-                setTimeout(() => {
-                    document.getElementById('new-chat-btn').classList.remove('hidden');
-                }, 600);
-                isChatMode = true;
-                document.getElementById('app-new-chat-btn').classList.add('visible');
-            }
-            syncAskUtilityVisibility();
-
+            // The prompt is now logged. Continue with the selected model's existing
+            // response flow without making the student press Send again.
             let currentModel = getPreference('circleSelectedModel', 'swift2o');
             if (!['core', 'swift', 'swift2o'].includes(currentModel)) currentModel = 'swift2o';
             const isSwift2o = currentModel === 'swift2o';
 
-            isProcessing = true;
-            appendUserMessage(query);
-            scrollToBottom();
+            const dot = document.getElementById(dotId);
+            if (isSwift2o && dot) dot.remove();
 
-            const processStartTime = performance.now();
-            const dotId = 'dot-' + Date.now();
             let responseData;
             let thinkingUI = null;
 
@@ -12919,8 +12967,6 @@ settingsBtn.addEventListener('click', toggleSettings);
                 responseData = await runSwift2oLocalWorkflow(query, thinkingUI);
             } else {
                 responseData = matchIntent(query);
-                appendThinkingDot(dotId);
-                scrollToBottom();
                 if (responseData.isConversational) {
                     await sleep(220);
                 } else if (currentModel === 'swift') {
@@ -12955,8 +13001,6 @@ settingsBtn.addEventListener('click', toggleSettings);
             let finalCombinedMarkdown = '';
             if (isWritingMode) {
                 finalCombinedMarkdown = responseData.markdown;
-                // Reuse the existing fallback wording, changing only its final next-step:
-                // Swift 2o has already prepared a shareable question for the student.
                 const writingIntro = formatText(buildSwift2oWritingFallbackIntro(), userName);
                 await typewriteHTML(aiContainer, parseBasicMarkdown(writingIntro), currentModel);
                 await appendSwift2oWritingBlock(aiContainer, finalCombinedMarkdown, currentModel);
@@ -12970,7 +13014,6 @@ settingsBtn.addEventListener('click', toggleSettings);
                 }
 
                 finalCombinedMarkdown = ensureKnowledgeAnswerHeading(responseData, finalCombinedMarkdown);
-
                 await typewriteHTML(aiContainer, parseBasicMarkdown(finalCombinedMarkdown), currentModel);
             }
 
@@ -13006,9 +13049,6 @@ settingsBtn.addEventListener('click', toggleSettings);
                 smartScrollToBottom();
             }
 
-            // Offer the predictor after all Ask answers. Exclude only greetings and
-            // ordinary social small talk; identity, help, follow-up and fallback answers
-            // also receive the invitation so it is consistently discoverable.
             const socialOnlyConversationTypes = new Set([
                 'smalltalk', 'reciprocal', 'status_update', 'casual_update', 'boredom',
                 'attention', 'courtesy', 'farewell', 'gratitude', 'compliment', 'apology',
@@ -13026,6 +13066,11 @@ settingsBtn.addEventListener('click', toggleSettings);
 
             rememberNaturalConversationTurn(query, responseData);
             isProcessing = false;
+            if (chatSubmit) {
+                chatSubmit.disabled = false;
+                chatSubmit.removeAttribute('aria-busy');
+                chatSubmit.classList.remove('is-submitting');
+            }
             showCircleBundleNudgeIfPending();
 
             if (pills) {
@@ -13045,6 +13090,7 @@ settingsBtn.addEventListener('click', toggleSettings);
             div.className = 'msg-user font-conversational';
             div.textContent = text;
             document.getElementById('chat-container').appendChild(div);
+            return div;
         }
 
         const CIRCLE_BBA_WHATSAPP_GROUP = 'https://chat.whatsapp.com/HPvD6l3vpgkF9ABUZXS3My';
@@ -13452,6 +13498,7 @@ settingsBtn.addEventListener('click', toggleSettings);
             div.className = 'thinking-dot';
             div.id = id;
             document.getElementById('chat-container').appendChild(div);
+            return div;
         }
 
         function appendSources(container, sources) {
