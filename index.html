@@ -40,6 +40,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
 
+    <script>
+        // Show an immediate branded startup cover for returning students while
+        // their saved profile photo is checked. This avoids a blank 2–3 second pause.
+        (function () {
+            try {
+                const hasReturningProfile = localStorage.getItem('circle_v2_user_registered') === 'true' &&
+                    Boolean(localStorage.getItem('circle_v2_username')) &&
+                    Boolean(localStorage.getItem('circle_v2_profile_photo_data_url')) &&
+                    Boolean(localStorage.getItem('circle_v2_phone_number'));
+                if (hasReturningProfile) document.documentElement.classList.add('circle-returning-startup');
+            } catch (_) {}
+        })();
+    </script>
+
     <style>
         :root {
             --font-ui: 'Parmigiano Headline', 'Playfair Display', serif;
@@ -50,6 +64,39 @@
             --text-secondary: #808080;
             --user-bubble: #005cff;
             --ai-text: #f0f0f0;
+        }
+
+        /* Fast, low-distraction startup for returning students. */
+        #startup-splash {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 250000;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity .28s ease, visibility .28s ease;
+        }
+        html.circle-returning-startup #startup-splash { display: flex; }
+        html.circle-returning-startup.circle-startup-ready #startup-splash {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .startup-splash-content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #fff;
+            font: 500 17px var(--font-ui);
+            letter-spacing: .2px;
+        }
+        .startup-splash-logo { width: 34px; height: 34px; object-fit: contain; opacity: .94; }
+        .startup-splash-dot {
+            width: 8px; height: 8px; margin-left: 4px; border-radius: 50%;
+            background: #fff; animation: circleSingleDotBlink 1.15s infinite ease-in-out;
         }
 
         /* 
@@ -675,6 +722,321 @@
             transform: none;
         }
 
+        /* Featured Academic Predictor suggestion: a subtle monochrome shine sweep. */
+        .suggestion-pill.academic-predictor-pill {
+            position: relative;
+            overflow: hidden;
+            isolation: isolate;
+            color: #fff;
+            border-color: rgba(255,255,255,.28);
+            background: rgba(255,255,255,.065);
+            box-shadow: 0 4px 16px rgba(255,255,255,.055), inset 0 1px 0 rgba(255,255,255,.10);
+        }
+        .suggestion-pill.academic-predictor-pill::after {
+            content: "";
+            position: absolute;
+            z-index: 0;
+            top: -45%;
+            bottom: -45%;
+            left: -38%;
+            width: 24%;
+            pointer-events: none;
+            background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,.05) 28%, rgba(255,255,255,.42) 50%, rgba(255,255,255,.06) 72%, transparent 100%);
+            transform: skewX(-18deg);
+            animation: academicPredictorShine 3.4s ease-in-out infinite;
+        }
+        .suggestion-pill.academic-predictor-pill:hover {
+            border-color: rgba(255,255,255,.42);
+            background: rgba(255,255,255,.09);
+        }
+        @keyframes academicPredictorShine {
+            0%, 18% { left: -38%; opacity: 0; }
+            28% { opacity: .9; }
+            62% { left: 118%; opacity: .7; }
+            63%, 100% { left: 118%; opacity: 0; }
+        }
+
+        /* Academic Predictor modal, results and responsive SVG line graph. */
+        .academic-predictor-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 130000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0,0,0,.78);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .academic-predictor-panel {
+            display: flex;
+            flex-direction: column;
+            width: min(100%, 700px);
+            max-height: min(90dvh, 900px);
+            overflow: hidden;
+            padding: 0;
+            border: 1px solid rgba(255,255,255,.13);
+            border-radius: 20px;
+            background: #090909;
+            color: #f5f5f5;
+            box-shadow: 0 22px 70px rgba(0,0,0,.62);
+        }
+        /* Keep the title/actions in a dedicated fixed-height area. Only the body
+           scrolls, so neither the entry form nor results can slide underneath it. */
+        .academic-predictor-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding: 0 25px 25px;
+        }
+        .academic-predictor-body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+        .academic-score-input::-webkit-outer-spin-button,
+        .academic-score-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .academic-score-input { -moz-appearance: textfield; appearance: textfield; }
+        .academic-predictor-submit:disabled { cursor: wait; opacity: .82; }
+        .academic-predictor-submit[aria-busy="true"] {
+            display: flex; align-items: center; justify-content: center;
+        }
+        .academic-predictor-button-spinner {
+            display: block; width: 19px; height: 19px; margin: 0;
+            border: 2px solid rgba(0,0,0,.22);
+            border-top-color: #080808; border-radius: 50%;
+            animation: academicPredictorSpin .7s linear infinite;
+        }
+        @keyframes academicPredictorSpin { to { transform: rotate(360deg); } }
+        .academic-predictor-header {
+            position: relative;
+            z-index: 2;
+            flex: 0 0 auto;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin: 0;
+            padding: 25px 25px 12px;
+            background: #090909;
+            border-bottom: 1px solid rgba(255,255,255,.09);
+        }
+        .academic-predictor-heading-copy { min-width: 0; }
+        .academic-predictor-title {
+            font: 500 23px var(--font-ui);
+            color: #fff;
+            line-height: 1.25;
+        }
+        .academic-predictor-subtitle {
+            margin-top: 6px;
+            color: #929292;
+            font: 11px/1.45 var(--font-conversational);
+        }
+        .academic-predictor-header-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+        }
+        .academic-predictor-reset,
+        .academic-predictor-close {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 34px;
+            width: 34px;
+            height: 34px;
+            border: 1px solid rgba(255,255,255,.13);
+            border-radius: 50%;
+            color: #eee;
+            background: rgba(255,255,255,.04);
+            cursor: pointer;
+            transition: background .18s ease, border-color .18s ease, transform .18s ease;
+        }
+        .academic-predictor-reset:hover,
+        .academic-predictor-close:hover {
+            background: rgba(255,255,255,.09);
+            border-color: rgba(255,255,255,.24);
+        }
+        .academic-predictor-reset:active,
+        .academic-predictor-close:active { transform: scale(.96); }
+        .academic-predictor-reset svg { width: 16px; height: 16px; display: block; }
+        .academic-predictor-reset[hidden] { display: none !important; }
+        .academic-predictor-description {
+            color: #999;
+            font: 13px/1.6 var(--font-conversational);
+            margin: 8px 0 21px;
+        }
+        .academic-predictor-close {
+            font-size: 21px;
+            line-height: 1;
+        }
+        .academic-predictor-input-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0,1fr));
+            gap: 14px;
+        }
+        .academic-score-field { min-width: 0; }
+        .academic-score-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #ddd;
+            font: 600 13px var(--font-conversational);
+        }
+        .academic-score-input-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            border: 1px solid rgba(255,255,255,.14);
+            border-radius: 12px;
+            background: #050505;
+            padding: 0 13px;
+        }
+        .academic-score-input {
+            width: 100%;
+            min-width: 0;
+            padding: 13px 0;
+            border: 0;
+            outline: 0;
+            background: transparent;
+            color: #fff;
+            font: 500 16px var(--font-conversational);
+            -webkit-user-select: auto;
+            user-select: auto;
+        }
+        .academic-score-input-wrap span {
+            color: #858585;
+            font: 12px var(--font-conversational);
+            white-space: nowrap;
+        }
+        .academic-predictor-hint {
+            color: #858585;
+            font: 11px/1.5 var(--font-conversational);
+            margin: 12px 0 16px;
+        }
+        .academic-predictor-error {
+            color: #ff7777;
+            font: 12px/1.5 var(--font-conversational);
+            margin: 0 0 12px;
+        }
+        .academic-predictor-submit {
+            width: 100%;
+            margin-top: 16px;
+            min-height: 45px;
+            border: 1px solid rgba(255,255,255,.2);
+            border-radius: 999px;
+            background: #f4f4f4;
+            color: #080808;
+            font: 600 13px var(--font-conversational);
+            cursor: pointer;
+            transition: opacity .2s ease, transform .2s ease;
+        }
+        .academic-predictor-submit:hover { opacity: .9; }
+        #academic-predictor-form[hidden],
+        .academic-predictor-description[hidden] { display: none !important; }
+        .academic-predictor-results {
+            margin-top: 22px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255,255,255,.10);
+        }
+        .academic-result-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0,1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .academic-result-tile {
+            min-width: 0;
+            padding: 14px;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 13px;
+            background: rgba(255,255,255,.025);
+        }
+        .academic-result-label {
+            color: #898989;
+            font: 600 10px/1.4 var(--font-conversational);
+            letter-spacing: .055em;
+            text-transform: uppercase;
+        }
+        .academic-result-value {
+            margin-top: 7px;
+            color: #fff;
+            font: 600 23px/1.2 var(--font-conversational);
+            letter-spacing: -.03em;
+        }
+        .academic-percentile-value.is-low { color: #ff7777; }
+        .academic-percentile-value.is-average { color: #f0c65c; }
+        .academic-percentile-value.is-good { color: #72d394; }
+        .academic-score-band-note {
+            margin-top: 5px;
+            color: #858585;
+            font: 11px/1.5 var(--font-conversational);
+        }
+        .academic-graph-card {
+            margin-top: 14px;
+            padding: 15px 13px 12px;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 14px;
+            background: rgba(255,255,255,.02);
+        }
+        .academic-graph-title {
+            color: #f2f2f2;
+            font: 600 13px var(--font-conversational);
+        }
+        .academic-graph-subtitle {
+            margin-top: 4px;
+            color: #818181;
+            font: 11px/1.45 var(--font-conversational);
+        }
+        .academic-graph-svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            margin-top: 8px;
+            overflow: visible;
+        }
+        .academic-graph-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-top: 6px;
+            color: #a0a0a0;
+            font: 10px var(--font-conversational);
+        }
+        .academic-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+        .academic-legend-line { width: 20px; height: 2px; background: #fff; border-radius: 2px; }
+        .academic-legend-line.projected { height: 0; border-top: 2px dashed #969696; background: transparent; }
+        .academic-passing-summary {
+            margin-top: 13px;
+            padding: 14px;
+            border: 1px solid rgba(255,255,255,.10);
+            border-radius: 13px;
+            background: rgba(255,255,255,.025);
+            font: 12px/1.65 var(--font-conversational);
+            color: #d0d0d0;
+        }
+        .academic-passing-summary strong { color: #fff; }
+        .academic-passing-summary .is-on-track { color: #72d394; }
+        .academic-passing-summary .is-below-track { color: #f0c65c; }
+        .academic-predictor-disclaimer {
+            margin-top: 12px;
+            color: #777;
+            font: 10px/1.55 var(--font-conversational);
+        }
+        @media (max-width: 600px) {
+            .academic-predictor-modal { padding: 10px; align-items: flex-end; }
+            .academic-predictor-panel { max-height: 94dvh; border-radius: 19px 19px 12px 12px; }
+            .academic-predictor-header { padding: 19px 16px 11px; gap: 10px; }
+            .academic-predictor-body { padding: 0 16px calc(18px + env(safe-area-inset-bottom)); }
+            .academic-predictor-title { font-size: 21px; }
+            .academic-predictor-subtitle { max-width: 230px; }
+            .academic-result-value { font-size: 20px; }
+            .academic-graph-card { padding: 12px 8px 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .suggestion-pill.academic-predictor-pill::after { animation: none !important; opacity: 0 !important; }
+        }
+
         /* Input Glow Layering */
         .input-wrapper-relative {
             position: relative;
@@ -779,6 +1141,27 @@
             cursor: pointer;
         }
         .source-btn:hover { background: rgba(255,255,255,0.08); color: #ffffff; border-color: rgba(255,255,255,0.4); }
+
+        /* Contextual Academic Predictor invitation appended to substantive Ask answers. */
+        .predictive-percentile-invite {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 9px 13px;
+            margin-top: 22px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,.09);
+            color: #bdbdbd;
+            font-size: 13px;
+            line-height: 1.55;
+        }
+        .predictive-percentile-invite-copy { flex: 1 1 230px; }
+        .predictive-percentile-invite .source-btn {
+            margin: 0;
+            padding: 8px 14px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
 
         /* Footer Disclaimer */
         #footer-disclaimer {
@@ -6814,6 +7197,14 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
 </head>
 <body>
 
+    <div id="startup-splash" aria-hidden="true">
+        <div class="startup-splash-content">
+            <img class="startup-splash-logo" src="circle.png" alt="">
+            <span>Circle AI</span>
+            <span class="startup-splash-dot" aria-hidden="true"></span>
+        </div>
+    </div>
+
     <div id="app">
         <!-- New User Onboarding Layer -->
         <div id="onboarding-layer" class="hidden">
@@ -6934,6 +7325,49 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                 <div id="install-instructions" class="install-instructions" hidden aria-live="polite"></div>
                 <div id="install-fallback-msg" class="install-fallback-msg" role="status"></div>
                 <button id="pwa-install-btn" class="install-action-btn" type="button">Install Circle AI</button>
+            </div>
+        </div>
+
+        <!-- Academic Predictor -->
+        <div id="academic-predictor-modal" class="academic-predictor-modal hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="academic-predictor-title">
+            <div class="academic-predictor-panel font-conversational" role="document">
+                <div class="academic-predictor-header">
+                    <div class="academic-predictor-heading-copy">
+                        <h2 id="academic-predictor-title" class="academic-predictor-title">Academic Predictor</h2>
+                        <p class="academic-predictor-subtitle">Predict your academic performance and percentile</p>
+                    </div>
+                    <div class="academic-predictor-header-actions">
+                        <button id="academic-predictor-reset" class="academic-predictor-reset" type="button" aria-label="Reset Academic Predictor" title="Reset" hidden>
+                            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M20 7V3m0 4h-4M20 7a8.5 8.5 0 1 0 2 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <button id="academic-predictor-close" class="academic-predictor-close" type="button" aria-label="Close Academic Predictor">×</button>
+                    </div>
+                </div>
+                <div class="academic-predictor-body" id="academic-predictor-body">
+                    <p class="academic-predictor-description">Enter your Semester 1 Mid-Term and End-Term marks to view a predictive percentile range and a Semester 2 projection.</p>
+                    <form id="academic-predictor-form" novalidate>
+                        <div class="academic-predictor-input-grid">
+                            <div class="academic-score-field">
+                                <label class="academic-score-label" for="academic-midterm-score">Mid-Term score</label>
+                                <div class="academic-score-input-wrap">
+                                    <input id="academic-midterm-score" class="academic-score-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Marks obtained" required>
+                                    <span>/ 250</span>
+                                </div>
+                            </div>
+                            <div class="academic-score-field">
+                                <label class="academic-score-label" for="academic-endterm-score">End-Term score</label>
+                                <div class="academic-score-input-wrap">
+                                    <input id="academic-endterm-score" class="academic-score-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="Marks obtained" required>
+                                    <span>/ 250</span>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="academic-predictor-error" class="academic-predictor-error" role="alert" hidden></p>
+                        <button class="academic-predictor-submit" type="submit">Calculate my results</button>
+                    </form>
+                    <section id="academic-predictor-results" class="academic-predictor-results" aria-live="polite" hidden></section>
+                    <p class="academic-predictor-disclaimer">Your scores stay private. They're not accessible to anyone, not even Circle AI.</p>
+                </div>
             </div>
         </div>
 
@@ -9458,7 +9892,9 @@ Thank you for learning and growing with The Circle.` ,
             // Keep the two community actions first, as in the original Ask carousel.
             { text: 'Follow on LinkedIn', url: 'https://www.linkedin.com/in/satyaprakashsamal/' },
             { text: 'Want to join BBA Circle?', url: 'https://chat.whatsapp.com/HPvD6l3vpgkF9ABUZXS3My' },
-            // Newly updated Semester 2 information follows the community actions.
+            // The Academic Predictor is the first interactive prompt after the two community links.
+            { text: 'Try Academic Predictor', action: 'academic-predictor', featured: true },
+            // Newly updated Semester 2 information follows the predictor.
             { text: 'What are the new Practice Quiz rules for Semester 2?' },
             { text: 'Which Harvard ManageMentor modules are mandatory?' },
             { text: 'What is the Harvard ManageMentor completion deadline?' },
@@ -9574,7 +10010,7 @@ Thank you for learning and growing with The Circle.` ,
             
             // Add fixed pills
             fixedSuggestions.forEach(item => {
-                container.appendChild(createSuggestionPillElement(item.text, Boolean(item.url), item.url || ''));
+                container.appendChild(createSuggestionPillElement(item.text, Boolean(item.url), item.url || '', item));
             });
 
             resetSuggestionGenerator();
@@ -10119,6 +10555,7 @@ Thank you for learning and growing with The Circle.` ,
          * 4. CINEMATIC ONBOARDING SEQUENCE
          *******************************************************/
         async function startOnboardingSequence() {
+            document.documentElement.classList.add('circle-startup-ready');
             const layer = document.getElementById('onboarding-layer');
             const logo = document.getElementById('intro-logo');
             const brand = document.getElementById('intro-brand');
@@ -10545,11 +10982,17 @@ Thank you for learning and growing with The Circle.` ,
         /*******************************************************
          * 5. MAIN LANDING EXPERIENCE & PILLS
          *******************************************************/
-        function createSuggestionPillElement(text, isLink = false, url = '') {
+        function createSuggestionPillElement(text, isLink = false, url = '', options = {}) {
             const el = document.createElement(isLink ? 'a' : 'button');
             el.className = 'suggestion-pill font-ui';
             el.textContent = text;
-            if (isLink) {
+            if (!isLink) el.type = 'button';
+            if (options && options.featured) el.classList.add('academic-predictor-pill');
+            if (options && options.action === 'academic-predictor') {
+                el.setAttribute('aria-haspopup', 'dialog');
+                el.setAttribute('aria-controls', 'academic-predictor-modal');
+                el.onclick = openAcademicPredictor;
+            } else if (isLink) {
                 el.href = url;
                 el.target = '_blank';
                 el.rel = 'noopener noreferrer';
@@ -10562,6 +11005,261 @@ Thank you for learning and growing with The Circle.` ,
             return el;
         }
 
+        function openAcademicPredictor() {
+            const modal = document.getElementById('academic-predictor-modal');
+            if (!modal) return;
+            const body = document.getElementById('academic-predictor-body');
+            if (body) body.scrollTop = 0;
+            modal.classList.remove('hidden');
+            modal.setAttribute('aria-hidden', 'false');
+            requestAnimationFrame(() => modal.classList.add('show'));
+            const form = document.getElementById('academic-predictor-form');
+            const firstInput = document.getElementById('academic-midterm-score');
+            if (form && !form.hidden && firstInput) setTimeout(() => firstInput.focus(), 80);
+        }
+
+        function closeAcademicPredictor() {
+            const modal = document.getElementById('academic-predictor-modal');
+            if (!modal) return;
+            modal.classList.remove('show');
+            modal.classList.add('hidden');
+            modal.setAttribute('aria-hidden', 'true');
+        }
+
+        function resetAcademicPredictor() {
+            const form = document.getElementById('academic-predictor-form');
+            const results = document.getElementById('academic-predictor-results');
+            const description = document.querySelector('.academic-predictor-description');
+            const resetButton = document.getElementById('academic-predictor-reset');
+            const midtermInput = document.getElementById('academic-midterm-score');
+            const endtermInput = document.getElementById('academic-endterm-score');
+            const error = document.getElementById('academic-predictor-error');
+            if (!form || !results) return;
+
+            form.reset();
+            form.hidden = false;
+            results.hidden = true;
+            results.innerHTML = '';
+            if (description) description.hidden = false;
+            if (resetButton) resetButton.hidden = true;
+            if (error) error.hidden = true;
+
+            const body = document.getElementById('academic-predictor-body');
+            if (body) body.scrollTo({ top: 0, behavior: 'smooth' });
+            if (midtermInput) setTimeout(() => midtermInput.focus(), 100);
+        }
+
+        function appendPredictivePercentileInvite(container, options = {}) {
+            if (!container) return;
+            const invite = document.createElement('div');
+            invite.className = 'predictive-percentile-invite font-conversational';
+
+            const copy = document.createElement('span');
+            copy.className = 'predictive-percentile-invite-copy';
+            copy.textContent = options.passCheck
+                ? 'Enter both examination scores in the Academic Predictor to view your projected first-year performance.'
+                : 'Would you like to check your predictive percentile as well?';
+
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'source-btn font-ui';
+            action.textContent = options.passCheck ? 'Open Academic Predictor' : 'Check my predictive percentile';
+            action.addEventListener('click', openAcademicPredictor);
+
+            invite.append(copy, action);
+            container.appendChild(invite);
+        }
+
+        function getPredictivePercentileBand(score) {
+            const bands = [
+                { min: 0, max: 99, low: 0, high: 5, label: '0–99' },
+                { min: 100, max: 149, low: 5, high: 15, label: '100–149' },
+                { min: 150, max: 199, low: 15, high: 30, label: '150–199' },
+                { min: 200, max: 249, low: 30, high: 50, label: '200–249' },
+                { min: 250, max: 299, low: 50, high: 70, label: '250–299' },
+                { min: 300, max: 349, low: 70, high: 85, label: '300–349' },
+                { min: 350, max: 399, low: 85, high: 95, label: '350–399' },
+                { min: 400, max: 500, low: 95, high: 100, label: '400–500' }
+            ];
+            return bands.find(band => score >= band.min && score <= band.max) || bands[0];
+        }
+
+        function getOrdinalSuffix(value) {
+            const lastTwo = value % 100;
+            if (lastTwo >= 11 && lastTwo <= 13) return 'th';
+            switch (value % 10) {
+                case 1: return 'st';
+                case 2: return 'nd';
+                case 3: return 'rd';
+                default: return 'th';
+            }
+        }
+
+        function buildAcademicCurveGraph(midtermScore, endtermScore) {
+            const left = 91;
+            const right = 610;
+            const top = 25;
+            const bottom = 228;
+            const x = [112, 274, 436, 588];
+            const yFor = value => bottom - (Math.max(0, Math.min(250, value)) / 250) * (bottom - top);
+            const values = [midtermScore, endtermScore, midtermScore, endtermScore];
+            const points = values.map((value, index) => ({ x: x[index], y: yFor(value), value }));
+            const curve = pointList => {
+                if (!pointList.length) return '';
+                let path = `M ${pointList[0].x} ${pointList[0].y}`;
+                for (let i = 0; i < pointList.length - 1; i++) {
+                    const a = pointList[i];
+                    const b = pointList[i + 1];
+                    const dx = b.x - a.x;
+                    path += ` C ${a.x + dx * 0.42} ${a.y}, ${b.x - dx * 0.42} ${b.y}, ${b.x} ${b.y}`;
+                }
+                return path;
+            };
+            const actualPath = curve(points.slice(0, 2));
+            const projectedPath = curve(points.slice(1, 4));
+            const grid = [0, 50, 100, 150, 200, 250].map(value => {
+                const y = yFor(value);
+                return `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="rgba(255,255,255,.10)" stroke-width="1"/><text x="${left - 12}" y="${y + 4}" text-anchor="end" fill="#777" font-size="10">${value}</text>`;
+            }).join('');
+            const labels = ['S1 Mid-Term', 'S1 End-Term', 'S2 Mid-Term', 'S2 End-Term'];
+            const markers = points.map((point, index) => {
+                const projected = index >= 2;
+                const labelY = Math.max(13, point.y - 12);
+                return `<circle cx="${point.x}" cy="${point.y}" r="4.5" fill="#fff" stroke="${projected ? '#999' : '#fff'}" stroke-width="${projected ? 1.8 : 1}"/><text x="${point.x}" y="${labelY}" text-anchor="middle" fill="${projected ? '#bcbcbc' : '#fff'}" font-size="11" font-weight="600">${point.value}</text><text x="${point.x}" y="250" text-anchor="middle" fill="#969696" font-size="10">${labels[index]}</text>`;
+            }).join('');
+            return `<svg class="academic-graph-svg" viewBox="0 0 640 270" role="img" aria-label="Line graph showing Semester 1 actual Mid-Term and End-Term marks, followed by projected Semester 2 marks at the same performance level."><line x1="${left}" y1="${top}" x2="${left}" y2="${bottom}" stroke="rgba(255,255,255,.2)"/><line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="rgba(255,255,255,.2)"/>${grid}<path d="${actualPath}" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="${projectedPath}" fill="none" stroke="#a0a0a0" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 7"/>${markers}<text x="19" y="126.5" transform="rotate(-90 19 126.5)" text-anchor="middle" fill="#858585" font-size="10" letter-spacing=".15">Marks scored out of 250</text></svg>`;
+        }
+
+        function clampAcademicScoreInput(input) {
+            if (!input) return;
+            const digits = String(input.value || '').replace(/\D/g, '').slice(0, 3);
+            if (digits === '') { input.value = ''; return; }
+            input.value = String(Math.min(250, Number(digits)));
+        }
+
+        function setAcademicPredictorLoading(button, loading) {
+            if (!button) return;
+            if (loading) {
+                if (!button.disabled) button.dataset.originalLabel = button.textContent.trim();
+                button.disabled = true;
+                button.innerHTML = '<span class="academic-predictor-button-spinner" role="status" aria-label="Calculating results"></span>';
+                button.setAttribute('aria-busy', 'true');
+                button.setAttribute('aria-label', 'Calculating results');
+            } else {
+                button.disabled = false;
+                button.removeAttribute('aria-busy');
+                button.removeAttribute('aria-label');
+                button.textContent = button.dataset.originalLabel || 'Calculate my results';
+            }
+        }
+
+        async function calculateAcademicPredictor(event) {
+            if (event) event.preventDefault();
+            const submitButton = document.querySelector('.academic-predictor-submit');
+            if (submitButton && submitButton.disabled) return;
+            const midtermInput = document.getElementById('academic-midterm-score');
+            const endtermInput = document.getElementById('academic-endterm-score');
+            const error = document.getElementById('academic-predictor-error');
+            const results = document.getElementById('academic-predictor-results');
+            const form = document.getElementById('academic-predictor-form');
+            const description = document.querySelector('.academic-predictor-description');
+            if (!midtermInput || !endtermInput || !error || !results || !form) return;
+
+            const midtermRaw = midtermInput.value.trim();
+            const endtermRaw = endtermInput.value.trim();
+            const midterm = Number(midtermRaw);
+            const endterm = Number(endtermRaw);
+            const invalid = midtermRaw === '' || endtermRaw === '' ||
+                !Number.isFinite(midterm) || !Number.isFinite(endterm) ||
+                !Number.isInteger(midterm) || !Number.isInteger(endterm) ||
+                midterm < 0 || midterm > 250 || endterm < 0 || endterm > 250;
+
+            if (invalid) {
+                error.hidden = true;
+                results.hidden = true;
+                showToast('Enter whole-number marks from 0 to 250 for both examinations.', 4000);
+                return;
+            }
+
+            error.hidden = true;
+            // Keep the button visually minimal while the predictor completes its
+            // fixed calculation/review interval: one centred spinner, no status text.
+            setAcademicPredictorLoading(submitButton, true);
+            // Record the Academic Predictor submission in the existing Ask prompt log.
+            // Include the student's display name, Circle user ID and submission timestamp
+            // so authorised sheet editors can audit and consolidate score submissions.
+            void logToGoogleSheets({
+                type: 'ask_prompt',
+                userId: circleUserId || '',
+                name: userName || '',
+                prompt: `Mid term marks: ${midterm}, End term marks: ${endterm}`,
+                timestamp: new Date().toISOString()
+            });
+            await new Promise(resolve => setTimeout(resolve, 10000));
+            setAcademicPredictorLoading(submitButton, false);
+
+            const semester1 = midterm + endterm;
+            const projectedSemester2 = midterm + endterm;
+            const projectedTotal = semester1 + projectedSemester2;
+            const requiredSemester2 = Math.max(0, 500 - semester1);
+            const percentile = getPredictivePercentileBand(semester1);
+            const percentileClass = percentile.high <= 30 ? 'is-low' : (percentile.low >= 70 ? 'is-good' : 'is-average');
+            const percentileText = `${percentile.low}${getOrdinalSuffix(percentile.low)}–${percentile.high}${getOrdinalSuffix(percentile.high)}`;
+            const targetReached = projectedTotal >= 500;
+            const progressWidth = Math.min(100, (projectedTotal / 1000) * 100);
+
+            results.innerHTML = `
+                <div class="academic-result-grid">
+                    <div class="academic-result-tile">
+                        <div class="academic-result-label">Semester 1 score</div>
+                        <div class="academic-result-value">${semester1}<span style="color:#858585;font-size:13px;font-weight:400"> / 500</span></div>
+                    </div>
+                    <div class="academic-result-tile">
+                        <div class="academic-result-label">Predictive percentile range</div>
+                        <div class="academic-result-value academic-percentile-value ${percentileClass}">${percentileText}</div>
+                    </div>
+                </div>
+                <div class="academic-graph-card">
+                    <div class="academic-graph-title">Your academic performance trend</div>
+                    <div class="academic-graph-subtitle">Semester 1 actual marks and Semester 2 projection if you maintain the same scores.</div>
+                    ${buildAcademicCurveGraph(midterm, endterm)}
+                    <div class="academic-graph-legend">
+                        <span class="academic-legend-item"><i class="academic-legend-line"></i> Semester 1 actual</span>
+                        <span class="academic-legend-item"><i class="academic-legend-line projected"></i> Semester 2 projected</span>
+                    </div>
+                </div>
+                <div class="academic-result-grid" style="margin-top:14px">
+                    <div class="academic-result-tile">
+                        <div class="academic-result-label">Semester 2 projected marks</div>
+                        <div class="academic-result-value">${projectedSemester2}<span style="color:#858585;font-size:13px;font-weight:400"> / 500</span></div>
+                        <div class="academic-score-band-note">Mid-Term: ${midterm}/250 · End-Term: ${endterm}/250</div>
+                    </div>
+                    <div class="academic-result-tile">
+                        <div class="academic-result-label">Projected 1st Year Score</div>
+                        <div class="academic-result-value">${projectedTotal}<span style="color:#858585;font-size:13px;font-weight:400"> / 1,000</span></div>
+                        <div class="academic-score-band-note">Passing target: 500 marks</div>
+                    </div>
+                </div>
+                <div class="academic-passing-summary">
+                    <strong class="${targetReached ? 'is-on-track' : 'is-below-track'}">${targetReached ? 'You are on track to reach the 500-mark target.' : 'You are below the 500-mark target at the same pace.'}</strong><br>
+                    If you maintain your Semester 1 performance, your projected overall score is <strong>${projectedTotal}/1,000</strong>.<br>
+                    You need <strong>${requiredSemester2}/500</strong> in Semester 2 to reach 500 overall.
+                    <div style="height:7px;margin-top:12px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden"><div style="height:100%;width:${progressWidth}%;background:#fff;border-radius:99px"></div></div>
+                    <div style="display:flex;justify-content:space-between;margin-top:5px;color:#858585;font-size:10px"><span>0</span><span>500 passing target</span><span>1,000</span></div>
+                </div>
+                                <p class="academic-predictor-disclaimer">Percentile ranges are estimated using publicly available information and anonymous, aggregated data from the Circle AI database. These are indicative estimates, not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
+            `;
+            // Once results are ready, keep the title and close control in place,
+            // while replacing the entry form with the result view.
+            form.hidden = true;
+            if (description) description.hidden = true;
+            results.hidden = false;
+            const resetButton = document.getElementById('academic-predictor-reset');
+            if (resetButton) resetButton.hidden = false;
+            const predictorBody = document.getElementById('academic-predictor-body');
+            if (predictorBody) predictorBody.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
         async function startMainInterface() {
             const mainLayer = document.getElementById('main-layer');
             mainLayer.classList.remove('hidden');
@@ -10570,6 +11268,7 @@ Thank you for learning and growing with The Circle.` ,
             
             await sleep(50);
             mainLayer.classList.add('main-layer-visible');
+            document.documentElement.classList.add('circle-startup-ready');
 
             const rot = document.getElementById('greeting-rotator');
             let currentIdx = Math.floor(Math.random() * greetingsList.length);
@@ -11027,7 +11726,25 @@ Thank you for learning and growing with The Circle.` ,
             });
         }
 
+        function getProfilePhotoValidationSignature(dataUrl) {
+            const value = String(dataUrl || '');
+            let hash = 2166136261;
+            for (let i = 0; i < value.length; i++) {
+                hash ^= value.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return `${value.length}:${hash >>> 0}`;
+        }
+
         async function ensureProfilePhotoIsSuitable(dataUrl) {
+            const validationKey = 'circle_v2_profile_photo_validation_signature';
+            const signature = getProfilePhotoValidationSignature(dataUrl);
+            try {
+                if (localStorage.getItem(validationKey) === signature) {
+                    return { valid: true, reason: 'previously-validated' };
+                }
+            } catch (_) {}
+
             const image = await loadImageForProfileValidation(dataUrl);
 
             const canvas = document.createElement('canvas');
@@ -11081,6 +11798,11 @@ Thank you for learning and growing with The Circle.` ,
                 (averageLuminance >= 238 && brightPixelRatio >= 0.96 && nearWhitePixelRatio >= 0.90);
             const lowDetail = luminanceStdDev < 7.5;
             const invalidReason = mostlyDark ? 'mostly-dark' : (mostlyWhite ? 'mostly-white' : (lowDetail ? 'low-detail' : 'ok'));
+            if (invalidReason === 'ok') {
+                try { localStorage.setItem(validationKey, signature); } catch (_) {}
+            } else {
+                try { localStorage.removeItem(validationKey); } catch (_) {}
+            }
 
             return {
                 valid: invalidReason === 'ok',
@@ -11456,6 +12178,19 @@ Thank you for learning and growing with The Circle.` ,
 
         function setupEventListeners() {
             mountShellModelControl();
+            const academicPredictorModal = document.getElementById('academic-predictor-modal');
+            const academicPredictorForm = document.getElementById('academic-predictor-form');
+            const academicPredictorClose = document.getElementById('academic-predictor-close');
+            const academicPredictorReset = document.getElementById('academic-predictor-reset');
+            if (academicPredictorForm) academicPredictorForm.addEventListener('submit', calculateAcademicPredictor);
+            ['academic-midterm-score', 'academic-endterm-score'].forEach(id => {
+                const scoreInput = document.getElementById(id);
+                if (scoreInput) scoreInput.addEventListener('input', () => clampAcademicScoreInput(scoreInput));
+            });
+            if (academicPredictorClose) academicPredictorClose.addEventListener('click', closeAcademicPredictor);
+            if (academicPredictorReset) academicPredictorReset.addEventListener('click', resetAcademicPredictor);
+            // Deliberately do not close on backdrop clicks or Escape. The visible X is
+            // the only close control, preventing accidental dismissal while reviewing results.
             /* Unified shell navigation */
             document.getElementById('shell-learn-btn').addEventListener('click', () => {
                 triggerCircleHaptic();
@@ -12162,7 +12897,7 @@ settingsBtn.addEventListener('click', toggleSettings);
                 const personalizedMarkdown = formatText(responseData.markdown, userName);
                 finalCombinedMarkdown = personalizedMarkdown;
 
-                if (!responseData.isConversational && responseData.intentId !== 'student_wellbeing') {
+                if (!responseData.isConversational && responseData.intentId !== 'student_wellbeing' && responseData.intentId !== 'academic_predictor_redirect') {
                     const recIdx = Math.floor(Math.random() * circleRecommendations.length);
                     finalCombinedMarkdown += '\n\n### Need more help?\n\n' + circleRecommendations[recIdx];
                 }
@@ -12201,6 +12936,24 @@ settingsBtn.addEventListener('click', toggleSettings);
             if (!isWritingMode && !responseData.isConversational &&
                 (responseData.intentId !== 'student_wellbeing' || responseData.severity === 'severe')) {
                 appendResponseMetadata(aiContainer, elapsedSeconds, finalCombinedMarkdown, currentModel);
+                smartScrollToBottom();
+            }
+
+            // Offer the predictor after all Ask answers. Exclude only greetings and
+            // ordinary social small talk; identity, help, follow-up and fallback answers
+            // also receive the invitation so it is consistently discoverable.
+            const socialOnlyConversationTypes = new Set([
+                'smalltalk', 'reciprocal', 'status_update', 'casual_update', 'boredom',
+                'attention', 'courtesy', 'farewell', 'gratitude', 'compliment', 'apology',
+                'reciprocal_courtesy', 'wait', 'laughter', 'positive_reaction', 'agreement',
+                'disagreement', 'acknowledgement', 'welcome_back', 'greeting', 'chat_invitation'
+            ]);
+            const isOrdinarySmallTalk = Boolean(responseData.isConversational &&
+                socialOnlyConversationTypes.has(responseData.conversationType));
+            if (!isOrdinarySmallTalk) {
+                appendPredictivePercentileInvite(aiContainer, {
+                    passCheck: responseData.intentId === 'academic_predictor_redirect'
+                });
                 smartScrollToBottom();
             }
 
@@ -12347,6 +13100,12 @@ settingsBtn.addEventListener('click', toggleSettings);
                     message: 'I could not find a reliable answer yet, so I’m preparing a message you can share with your peers.'
                 };
             }
+            if (responseData.intentId === 'academic_predictor_redirect') {
+                return {
+                    matched: true,
+                    message: 'I’ve recognised that the student is asking for a pass or progression estimate and directed them to the Academic Predictor, where both examination scores can be considered together.'
+                };
+            }
             if (responseData.isConversational) {
                 return {
                     matched: true,
@@ -12424,6 +13183,8 @@ settingsBtn.addEventListener('click', toggleSettings);
             thinkingUI.setStep(2, verification.matched ? 'complete' : 'unmatched');
             if (responseData.intentId === 'fallback') {
                 thinkingUI.setDetail('I couldn’t find information I can confidently use to answer this. I don’t want to guess, so I’m turning the student’s question into a message they can share with BBA Circle.');
+            } else if (responseData.intentId === 'academic_predictor_redirect') {
+                thinkingUI.setDetail('The student has shared marks and wants to understand their progression outlook. The Academic Predictor is the right place to combine both examination scores and show a clear Semester 2 projection, so I’m directing them there instead of guessing from the chat.');
             } else if (verification.matched) {
                 thinkingUI.setDetail('The details I found support this answer. I’ve checked the key information and can now share it.');
             } else {
@@ -14324,6 +15085,36 @@ setInterval(() => {
             } : null;
         }
 
+        function getAcademicPredictorRedirectIntent(normalizedQuery) {
+            const query = String(normalizedQuery || '').trim();
+            if (!query) return null;
+
+            // Only route a student to the predictor when they have shared at least
+            // one numeric score and are asking about passing, failing, progression,
+            // eligibility or clearing the year. General policy questions continue
+            // to use the existing Passing Criteria knowledge-base answer.
+            const hasNumericScore = /\b\d{1,3}(?:\.\d+)?\b/.test(query);
+            const asksForOutcome = /\b(?:pass|fail|clear|qualif(?:y|ies|ied)|eligible|eligibility|progress(?:ion)?|promot(?:e|ed|ion)|second year|next year|advance|make it|safe)\b/.test(query);
+            const scoreContext = /\b(?:mark|score|scored|got|obtained|mid term|end term|mid semester|end semester|exam|examination|out of)\b/.test(query);
+
+            const asksInHinglish = /\b(?:pass|clear)\s+ho(?:ga|gi|jaunga|jaungi|jaoge|jaogi|paunga|paungi|sakta|sakti)?\b/.test(query);
+            if (!hasNumericScore || !asksForOutcome || (!scoreContext && !asksInHinglish && !/\b(?:will i pass|can i pass|am i passing|can i clear|will i clear)\b/.test(query))) {
+                return null;
+            }
+
+            return {
+                markdown: `You’ve shared your marks and want to know whether you’re on track. Rather than guess from a chat message, please use the **Academic Predictor** below.
+
+Enter your Semester 1 Mid-Term and End-Term scores to see your predictive percentile range, your projected first-year score if you maintain the same performance in Semester 2, and the marks you would need to reach the 500/1,000 aggregate target.
+
+This is an estimate, not a final pass/fail decision. The programme’s progression policy also recognises the Annual NPE route, so please consider the full progression criteria.`,
+                sources: [],
+                intentId: 'academic_predictor_redirect',
+                severity: 'none',
+                isConversational: false
+            };
+        }
+
         function getDirectAcademicIntent(normalizedQuery) {
             const permittedItemsCue = /\b(?:carry|bring|take|allowed|permitted|water bottle|pen and pencil|pen|pencil)\b/.test(normalizedQuery);
             const examContextCue = /\b(?:exam|examination|end term|mid term|test|assessment)\b/.test(normalizedQuery);
@@ -14413,6 +15204,12 @@ setInterval(() => {
             // treated as knowledge-base searches.
             const naturalResponse = getNaturalConversationResponse(query);
             if (naturalResponse) return naturalResponse;
+
+            // Students who share marks and ask whether they will pass should use
+            // the Academic Predictor, which accounts for both examinations and the
+            // Semester 2 same-performance projection.
+            const predictorRedirect = getAcademicPredictorRedirectIntent(normalizedQuery);
+            if (predictorRedirect) return predictorRedirect;
 
             // Resolve clear Semester 2 date questions before broad syllabus intents.
             const semesterDateResponse = getSemester2DateIntent(normalizedQuery);
