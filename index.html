@@ -49,7 +49,11 @@
                     Boolean(localStorage.getItem('circle_v2_username')) &&
                     Boolean(localStorage.getItem('circle_v2_profile_photo_data_url')) &&
                     Boolean(localStorage.getItem('circle_v2_phone_number'));
-                if (hasReturningProfile) document.documentElement.classList.add('circle-returning-startup');
+                if (hasReturningProfile) {
+                    // Start the returning-user splash clock before the main UI begins loading.
+                    window.__circleReturningStartupStartedAt = performance.now();
+                    document.documentElement.classList.add('circle-returning-startup');
+                }
             } catch (_) {}
         })();
     </script>
@@ -88,15 +92,18 @@
         .startup-splash-content {
             display: flex;
             align-items: center;
-            gap: 12px;
-            color: #fff;
-            font: 500 17px var(--font-ui);
-            letter-spacing: .2px;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
         }
-        .startup-splash-logo { width: 34px; height: 34px; object-fit: contain; opacity: .94; }
-        .startup-splash-dot {
-            width: 8px; height: 8px; margin-left: 4px; border-radius: 50%;
-            background: #fff; animation: circleSingleDotBlink 1.15s infinite ease-in-out;
+        /* Returning students see the same Circle AI mark used in onboarding,
+           without extra text or a loading indicator. */
+        .startup-splash-logo {
+            display: block;
+            width: 120px;
+            height: 120px;
+            object-fit: contain;
+            opacity: .96;
         }
 
         /* 
@@ -7199,9 +7206,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
 
     <div id="startup-splash" aria-hidden="true">
         <div class="startup-splash-content">
-            <img class="startup-splash-logo" src="circle.png" alt="">
-            <span>Circle AI</span>
-            <span class="startup-splash-dot" aria-hidden="true"></span>
+            <img class="startup-splash-logo" src="circle.png" alt="Circle AI">
         </div>
     </div>
 
@@ -7366,7 +7371,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
                         <button class="academic-predictor-submit" type="submit">Calculate my results</button>
                     </form>
                     <section id="academic-predictor-results" class="academic-predictor-results" aria-live="polite" hidden></section>
-                    <p class="academic-predictor-disclaimer">Your scores stay private. They're not accessible to anyone, not even Circle AI.</p>
+                    <p class="academic-predictor-disclaimer">Your scores stay private from other students and are not used by Circle AI in chat responses. To maintain Academic Predictor records, your name, Circle user ID, marks and submission timestamp are logged in a Google Sheet accessible to authorised editors.</p>
                 </div>
             </div>
         </div>
@@ -10503,15 +10508,25 @@ Thank you for learning and growing with The Circle.` ,
                 Promise.all([
                     Promise.resolve(validateCircleDisplayName(userName)),
                     ensureProfilePhotoIsSuitable(profilePhotoDataUrl).catch(() => ({ valid: false, reason: 'validation-failed' }))
-                ]).then(([nameValidation, photoValidation]) => {
+                ]).then(async ([nameValidation, photoValidation]) => {
                     if (nameValidation.valid && photoValidation.valid) {
                         setTimeout(showProfileReminder, 4200);
-                        startMainInterface().then(() => {
-                            switchCircleMode('ask');
-                            startCircleDonationUsageTracker();
-                            setTimeout(showReturningMotivationToast, 750);
-                            scheduleDonationNudge();
-                        });
+
+                        // Prepare Ask behind the logo splash, then keep the splash visible
+                        // for at least 2.5 seconds from the first returning-user paint.
+                        await startMainInterface({ deferStartupSplash: true });
+                        switchCircleMode('ask');
+
+                        const splashStartedAt = Number(window.__circleReturningStartupStartedAt);
+                        const splashElapsed = Number.isFinite(splashStartedAt)
+                            ? performance.now() - splashStartedAt
+                            : 0;
+                        await sleep(Math.max(0, 2500 - splashElapsed));
+                        document.documentElement.classList.add('circle-startup-ready');
+
+                        startCircleDonationUsageTracker();
+                        setTimeout(showReturningMotivationToast, 750);
+                        scheduleDonationNudge();
                         return;
                     }
 
@@ -11247,7 +11262,7 @@ Thank you for learning and growing with The Circle.` ,
                     <div style="height:7px;margin-top:12px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden"><div style="height:100%;width:${progressWidth}%;background:#fff;border-radius:99px"></div></div>
                     <div style="display:flex;justify-content:space-between;margin-top:5px;color:#858585;font-size:10px"><span>0</span><span>500 passing target</span><span>1,000</span></div>
                 </div>
-                                <p class="academic-predictor-disclaimer">Percentile ranges are estimated using publicly available information and anonymous, aggregated data from the Circle AI database. These are indicative estimates, not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
+                                <p class="academic-predictor-disclaimer">Predictive percentile ranges are estimates based on the score bands currently configured in Circle AI. They are not official or verified batch percentiles. Actual percentiles may vary depending on the overall performance and score distribution of the batch.</p>
             `;
             // Once results are ready, keep the title and close control in place,
             // while replacing the entry form with the result view.
@@ -11260,7 +11275,7 @@ Thank you for learning and growing with The Circle.` ,
             if (predictorBody) predictorBody.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        async function startMainInterface() {
+        async function startMainInterface(options = {}) {
             const mainLayer = document.getElementById('main-layer');
             mainLayer.classList.remove('hidden');
             document.getElementById('app-shell-header').classList.add('ready');
@@ -11268,7 +11283,11 @@ Thank you for learning and growing with The Circle.` ,
             
             await sleep(50);
             mainLayer.classList.add('main-layer-visible');
-            document.documentElement.classList.add('circle-startup-ready');
+            // Returning users release the splash only after Ask has been selected
+            // and the minimum branded loading interval has elapsed.
+            if (!options.deferStartupSplash) {
+                document.documentElement.classList.add('circle-startup-ready');
+            }
 
             const rot = document.getElementById('greeting-rotator');
             let currentIdx = Math.floor(Math.random() * greetingsList.length);
