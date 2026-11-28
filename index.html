@@ -7836,7 +7836,14 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
          *******************************************************/
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
+                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+                    .then(registration => {
+                        // Check for a newer worker on each visit so changed assets
+                        // are picked up promptly without relying on the HTTP cache.
+                        registration.update().catch(error => {
+                            console.warn('Service worker update check was skipped:', error);
+                        });
+                    })
                     .catch(error => {
                         console.error('Service worker registration failed:', error);
                     });
@@ -10386,7 +10393,7 @@ Thank you for learning and growing with The Circle.` ,
             }
         }
 
-        async function logToGoogleSheets(data) {
+        async function logToGoogleSheets(data, options = {}) {
             const body = JSON.stringify(data);
             try {
                 await fetch(GOOGLE_SHEETS_ENDPOINT, {
@@ -10399,23 +10406,27 @@ Thank you for learning and growing with The Circle.` ,
                     keepalive: data.type !== 'user_profile',
                     cache: 'no-store'
                 });
+                return true;
             } catch (err) {
-                /* Best-effort analytics only. LocalStorage remains the source of truth. */
+                if (options.requireConnection) throw err;
+                /* Best-effort analytics for non-interactive background events. */
                 console.warn("Analytics logging failed silently.", err);
+                return false;
             }
         }
 
 
-        /* New Google Sheets workflow: record an Ask prompt in its own tab. */
-        function logAskPromptToGoogleSheets(prompt) {
-            if (!prompt || !prompt.trim()) return;
-            void logToGoogleSheets({
+        /* Ask prompts must reach the Google Apps Script endpoint before Circle AI
+           processes them. This keeps cached/offline page access separate from live Ask use. */
+        async function logAskPromptToGoogleSheets(prompt) {
+            if (!prompt || !prompt.trim()) return false;
+            return logToGoogleSheets({
                 type: 'ask_prompt',
                 userId: circleUserId,
                 name: userName,
                 prompt: prompt.trim(),
                 timestamp: new Date().toISOString()
-            });
+            }, { requireConnection: true });
         }
 
         /* Learn progress logging intentionally stays minimal. The backend upserts
@@ -11197,19 +11208,35 @@ Thank you for learning and growing with The Circle.` ,
             }
 
             error.hidden = true;
-            // Keep the button visually minimal while the predictor completes its
-            // fixed calculation/review interval: one centred spinner, no status text.
+
+            // Predictor submissions are also logged in Google Sheets, so require
+            // a live connection before calculating or displaying the result.
+            if (navigator.onLine === false) {
+                showToast('Connect to the internet to calculate and record your results.', 4500);
+                return;
+            }
+
+            // Keep the button visually minimal while the request and calculation run.
             setAcademicPredictorLoading(submitButton, true);
-            // Record the Academic Predictor submission in the existing Ask prompt log.
-            // Include the student's display name, Circle user ID and submission timestamp
-            // so authorised sheet editors can audit and consolidate score submissions.
-            void logToGoogleSheets({
-                type: 'ask_prompt',
-                userId: circleUserId || '',
-                name: userName || '',
-                prompt: `Mid term marks: ${midterm}, End term marks: ${endterm}`,
-                timestamp: new Date().toISOString()
-            });
+            let scoreLogged = false;
+            try {
+                scoreLogged = await logToGoogleSheets({
+                    type: 'ask_prompt',
+                    userId: circleUserId || '',
+                    name: userName || '',
+                    prompt: `Mid term marks: ${midterm}, End term marks: ${endterm}`,
+                    timestamp: new Date().toISOString()
+                }, { requireConnection: true });
+            } catch (loggingError) {
+                console.warn('Academic Predictor submission could not be sent to Google Sheets.', loggingError);
+            }
+
+            if (!scoreLogged) {
+                setAcademicPredictorLoading(submitButton, false);
+                showToast('Your scores were not submitted. Check your internet connection and try again.', 4500);
+                return;
+            }
+
             await new Promise(resolve => setTimeout(resolve, 10000));
             setAcademicPredictorLoading(submitButton, false);
 
@@ -12835,6 +12862,28 @@ settingsBtn.addEventListener('click', toggleSettings);
             const chatInput = document.getElementById('chat-input');
             const query = chatInput.value.trim();
             if (!query) return;
+
+            // Ask remains an online feature: require a live connection and a
+            // completed Google Apps Script fetch before showing an AI response.
+            if (navigator.onLine === false) {
+                showToast('Connect to the internet to send a prompt. Circle AI needs a connection to record it.', 4500);
+                return;
+            }
+
+            isProcessing = true;
+            let promptLogged = false;
+            try {
+                promptLogged = await logAskPromptToGoogleSheets(query);
+            } catch (loggingError) {
+                console.warn('Ask prompt could not be submitted to Google Sheets.', loggingError);
+            }
+
+            if (!promptLogged) {
+                isProcessing = false;
+                showToast('Your prompt was not sent. Check your internet connection and try again.', 4500);
+                return;
+            }
+
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
             chatInput.value = '';
@@ -12850,7 +12899,6 @@ settingsBtn.addEventListener('click', toggleSettings);
                 document.getElementById('app-new-chat-btn').classList.add('visible');
             }
             syncAskUtilityVisibility();
-            logAskPromptToGoogleSheets(query);
 
             let currentModel = getPreference('circleSelectedModel', 'swift2o');
             if (!['core', 'swift', 'swift2o'].includes(currentModel)) currentModel = 'swift2o';
