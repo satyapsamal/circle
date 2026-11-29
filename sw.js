@@ -1,23 +1,30 @@
 /*
- * Circle AI Service Worker, v5
+ * Circle AI Service Worker, v6
  * Cache public static app resources on first use for a faster next visit.
+ * Fonts are network-only.
+ *
  * The app shell can load offline, but index.html keeps the actual webapp locked
  * until its live connectivity probe succeeds.
  *
  * Never cache Google Sheets/user submissions, YouTube content or YouTube
- * thumbnails. Cache public static files from this Circle repository and fonts.
+ * thumbnails. Cache public static files from this Circle repository,
+ * excluding all fonts.
  */
+
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v5';
+const CACHE_NAME = 'circle-ai-circle-v6';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const APP_SCOPE_URL = new URL(self.registration.scope);
 
-const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|otf|pdf|txt|wasm)$/i;
-const GOOGLE_FONTS_HOSTS = new Set(['fonts.googleapis.com', 'fonts.gstatic.com']);
-const YOUTUBE_HOST_PATTERN = /(^|\.)(?:youtube\.com|youtube-nocookie\.com|ytimg\.com)$/i;
+const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|pdf|txt|wasm)$/i;
+
+const YOUTUBE_HOST_PATTERN =
+    /(^|\.)(?:youtube\.com|youtube-nocookie\.com|ytimg\.com)$/i;
+
 const RAW_GITHUB_HOST = 'raw.githubusercontent.com';
 const RAW_GITHUB_REPOSITORY_PREFIX = '/satyapsamal/circle/main/';
+
 const MAX_CACHEABLE_BYTES = 45 * 1024 * 1024;
 
 const PRE_CACHE_URLS = [
@@ -36,44 +43,43 @@ function isYouTubeResource(url) {
         url.hostname === 'img.youtube.com';
 }
 
+function isFontResource(request, url) {
+    return request.destination === 'font' ||
+        /\.(?:woff2?|ttf|otf)$/i.test(url.pathname) ||
+        url.hostname === 'fonts.googleapis.com' ||
+        url.hostname === 'fonts.gstatic.com';
+}
+
 function isCacheableStaticAsset(request, url) {
-    // Exclude all YouTube resources, including Learn Mode thumbnails,
-    // player scripts, embed pages and media streams.
+
+    // Never cache YouTube resources.
     if (isYouTubeResource(url)) return false;
 
-    // Same-origin files in the GitHub Pages app directory.
+    // Same-origin public static resources.
     if (url.origin === APP_SCOPE_URL.origin) {
         return isInsideAppScope(url) &&
             STATIC_FILE_PATTERN.test(url.pathname);
     }
 
-    // Cache public files from the Circle GitHub repository.
+    // Public files from Circle's GitHub repository.
     if (url.hostname === RAW_GITHUB_HOST) {
-        return url.pathname.startsWith(RAW_GITHUB_REPOSITORY_PREFIX) &&
-            STATIC_FILE_PATTERN.test(url.pathname);
+        return url.pathname.startsWith(
+            RAW_GITHUB_REPOSITORY_PREFIX
+        ) && STATIC_FILE_PATTERN.test(url.pathname);
     }
 
-    // Cache Google Fonts CSS and font files only.
-    if (GOOGLE_FONTS_HOSTS.has(url.hostname)) {
-        if (url.hostname === 'fonts.googleapis.com') {
-            return request.destination === 'style' ||
-                /\/css(?:2)?$/i.test(url.pathname);
-        }
-
-        return request.destination === 'font' ||
-            /\.(?:woff2?|ttf|otf)$/i.test(url.pathname);
-    }
-
+    // Fonts are deliberately excluded from Cache Storage.
+    // Montserrat and Playfair Display are fetched live.
     return false;
 }
 
 function isSafeCacheResponse(response) {
     if (!response || response.status !== 200) return false;
 
-    // Do not persist opaque, private, no-store or non-success responses.
-    if (response.type !== 'basic' && response.type !== 'cors') {
-        return false;
-    }
+    if (
+        response.type !== 'basic' &&
+        response.type !== 'cors'
+    ) return false;
 
     const cacheControl =
         (response.headers.get('Cache-Control') || '').toLowerCase();
@@ -81,9 +87,7 @@ function isSafeCacheResponse(response) {
     if (
         cacheControl.includes('no-store') ||
         cacheControl.includes('private')
-    ) {
-        return false;
-    }
+    ) return false;
 
     const contentLength =
         Number(response.headers.get('Content-Length') || 0);
@@ -99,8 +103,10 @@ async function putInCache(cache, request, response) {
     try {
         await cache.put(request, response.clone());
     } catch (error) {
-        // Cache write failures must never block successful downloads.
-        console.warn('[Circle AI SW] Cache write skipped:', error);
+        console.warn(
+            '[Circle AI SW] Cache write skipped:',
+            error
+        );
     }
 }
 
@@ -110,6 +116,7 @@ async function fetchAndCache(request) {
     });
 
     const cache = await caches.open(CACHE_NAME);
+
     await putInCache(cache, request, response);
 
     return response;
@@ -117,7 +124,10 @@ async function fetchAndCache(request) {
 
 async function cacheOptionalAsset(relativeOrAbsoluteUrl) {
     try {
-        const url = new URL(relativeOrAbsoluteUrl, APP_SCOPE_URL);
+        const url = new URL(
+            relativeOrAbsoluteUrl,
+            APP_SCOPE_URL
+        );
 
         if (!isCacheableStaticAsset(new Request(url.href), url)) {
             return;
@@ -133,17 +143,21 @@ async function cacheOptionalAsset(relativeOrAbsoluteUrl) {
         });
 
         const cache = await caches.open(CACHE_NAME);
+
         await putInCache(cache, request, response);
+
     } catch (_) {
-        // Optional resources do not prevent app installation.
+        // Optional resources cannot prevent installation.
     }
 }
 
 self.addEventListener('install', event => {
+
     event.waitUntil((async () => {
+
         const cache = await caches.open(CACHE_NAME);
 
-        // Required app shell for the offline branded lock screen.
+        // Cache the main app shell.
         const indexUrl =
             new URL('./index.html', APP_SCOPE_URL).href;
 
@@ -159,14 +173,17 @@ self.addEventListener('install', event => {
             );
         }
 
-        await cache.put(indexRequest, indexResponse.clone());
+        await cache.put(
+            indexRequest,
+            indexResponse.clone()
+        );
 
         await cache.put(
             new URL('./', APP_SCOPE_URL).href,
             indexResponse.clone()
         );
 
-        // Required Circle logo.
+        // Cache the Circle offline logo.
         const logoUrl =
             new URL('./circle.png', APP_SCOPE_URL).href;
 
@@ -182,20 +199,26 @@ self.addEventListener('install', event => {
             );
         }
 
-        await cache.put(logoRequest, logoResponse.clone());
+        await cache.put(
+            logoRequest,
+            logoResponse.clone()
+        );
 
         // Additional optional resources.
         await Promise.all(
             PRE_CACHE_URLS.map(cacheOptionalAsset)
         );
 
-        // Activate the new worker without waiting for old tabs to close.
         await self.skipWaiting();
+
     })());
+
 });
 
 self.addEventListener('activate', event => {
+
     event.waitUntil((async () => {
+
         const cacheNames = await caches.keys();
 
         await Promise.all(
@@ -211,36 +234,46 @@ self.addEventListener('activate', event => {
         );
 
         await self.clients.claim();
+
     })());
+
 });
 
 async function handleNavigation(event) {
+
     const request = event.request;
+
     const cache = await caches.open(CACHE_NAME);
 
     const networkPromise = fetch(request, {
         cache: 'no-cache'
     })
         .then(async response => {
+
             if (
                 response &&
                 response.ok &&
                 response.type === 'basic'
             ) {
-                await putInCache(cache, request, response);
+                await putInCache(
+                    cache,
+                    request,
+                    response
+                );
             }
 
             return response;
         })
         .catch(() => null);
 
-    // Prefer live HTML when available.
-    // If the network stalls, use the cached app shell.
     const result = await Promise.race([
+
         networkPromise,
+
         new Promise(resolve =>
             setTimeout(() => resolve(null), 2200)
         )
+
     ]);
 
     if (result && result.ok) return result;
@@ -272,50 +305,83 @@ async function handleNavigation(event) {
 }
 
 async function handleStaticAsset(request) {
+
     const cache = await caches.open(CACHE_NAME);
+
     const cached = await cache.match(request);
 
     if (cached) return cached;
 
     try {
+
         return await fetchAndCache(request);
+
     } catch (_) {
+
         return new Response('', {
             status: 504,
             statusText: 'Resource unavailable while offline'
         });
+
     }
 }
 
 self.addEventListener('fetch', event => {
+
     const request = event.request;
 
-    // Never cache POST, PUT, DELETE or other non-GET requests.
     if (request.method !== 'GET') return;
 
-    // Leave media range requests untouched.
     if (request.headers.has('range')) return;
 
     const url = new URL(request.url);
 
-    // Connectivity probes must always reach the network.
+    // Always fetch fonts directly from their origin.
+    // Bypass both Cache Storage and browser HTTP caching.
+    if (isFontResource(request, url)) {
+
+        event.respondWith(
+            fetch(
+                new Request(request, {
+                    cache: 'no-store'
+                })
+            )
+        );
+
+        return;
+    }
+
+    // Connectivity probes must reach the actual network.
     if (url.searchParams.has('__circle_ping')) return;
 
     if (request.mode === 'navigate') {
+
         if (isInsideAppScope(url)) {
-            event.respondWith(handleNavigation(event));
+
+            event.respondWith(
+                handleNavigation(event)
+            );
+
             return;
         }
 
-        // Public Circle-hosted PDFs can be cached when requested.
         if (isCacheableStaticAsset(request, url)) {
-            event.respondWith(handleStaticAsset(request));
+
+            event.respondWith(
+                handleStaticAsset(request)
+            );
+
         }
 
         return;
     }
 
     if (isCacheableStaticAsset(request, url)) {
-        event.respondWith(handleStaticAsset(request));
+
+        event.respondWith(
+            handleStaticAsset(request)
+        );
+
     }
+
 });
