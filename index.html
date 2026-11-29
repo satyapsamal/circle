@@ -50,7 +50,7 @@
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
             const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
-            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v9';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v10';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 
@@ -98,12 +98,19 @@
             }
 
             function markOnline() {
+                const wasAlreadyOnline = window.__circleInternetAvailable === true &&
+                    root.classList.contains('circle-online-ready');
                 lastSuccessfulCheckAt = Date.now();
+                window.__circleInternetLastVerifiedAt = lastSuccessfulCheckAt;
                 syncAppInteractivity(false);
                 window.__circleInternetAvailable = true;
                 root.classList.remove('circle-offline-lock', 'circle-connection-checking');
                 root.classList.add('circle-online-ready');
-                window.dispatchEvent(new Event('circle:internet-restored'));
+                // Fire restoration hooks only when transitioning from locked to online.
+                // Heartbeat checks must not repeatedly trigger Learn preloading.
+                if (!wasAlreadyOnline) {
+                    window.dispatchEvent(new Event('circle:internet-restored'));
+                }
             }
 
             function waitForWorkerState(worker, timeoutMs = 90000) {
@@ -346,6 +353,14 @@
                     try { activeController.abort(); } catch (_) {}
                 }
 
+                if (navigator.onLine === false) {
+                    if (window.__circleInternetAvailable !== false ||
+                        !root.classList.contains('circle-offline-lock')) {
+                        markOffline();
+                    }
+                    return Promise.resolve(false);
+                }
+
                 const requestGeneration = ++generation;
                 const controller = new AbortController();
                 activeController = controller;
@@ -353,11 +368,14 @@
 
                 const timeoutId = window.setTimeout(() => {
                     try { controller.abort(); } catch (_) {}
-                }, 8000);
+                }, 2200);
 
                 const task = (async () => {
                     try {
-                        const pingUrl = new URL('./circle.png', document.baseURI);
+                        // A tiny same-origin resource keeps the reachability probe
+                        // lightweight. The unique query and no-store options ensure
+                        // the Service Worker and HTTP cache cannot satisfy it offline.
+                        const pingUrl = new URL('./manifest.json', document.baseURI);
                         pingUrl.searchParams.set('__circle_ping', `${Date.now()}-${requestGeneration}`);
 
                         const response = await fetch(pingUrl.href, {
@@ -455,14 +473,21 @@
                 if (!document.hidden) checkConnection(true);
             });
 
-            // Retry connection/cache refresh while locked. During normal use,
-            // only perform a lightweight reachability heartbeat periodically.
+            // Continuously verify real reachability while the app is visible.
+            // The browser's offline event locks the app immediately when available;
+            // this lightweight heartbeat covers mobile browsers that keep
+            // navigator.onLine=true after Wi-Fi/internet is lost.
             window.setInterval(() => {
                 if (document.hidden) return;
-                if (window.__circleInternetAvailable === true &&
-                    Date.now() - lastSuccessfulCheckAt < 30000) return;
+                if (navigator.onLine === false) {
+                    if (window.__circleInternetAvailable !== false ||
+                        !root.classList.contains('circle-offline-lock')) {
+                        markOffline();
+                    }
+                    return;
+                }
                 checkConnection(false);
-            }, 8000);
+            }, 1500);
 
             checkConnection(true);
         })();
@@ -12175,11 +12200,22 @@ Thank you for learning and growing with The Circle.` ,
         // prevents offline use without adding a network request to every click.
         const CIRCLE_OFFLINE_TOAST_MESSAGE = 'You’ll need an internet connection to continue.';
         function requireCircleInternet(_feature, duration = 4500) {
-            if (navigator.onLine === false || window.__circleInternetAvailable !== true) {
+            const lastVerifiedAt = Number(window.__circleInternetLastVerifiedAt || 0);
+            const heartbeatIsStale = !lastVerifiedAt ||
+                (Date.now() - lastVerifiedAt) > 2500;
+
+            if (
+                navigator.onLine === false ||
+                window.__circleInternetAvailable !== true ||
+                heartbeatIsStale
+            ) {
                 if (typeof window.__circleMarkInternetOffline === 'function') {
                     window.__circleMarkInternetOffline();
                 } else {
                     showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, duration);
+                }
+                if (typeof window.__circleCheckInternet === 'function' && navigator.onLine !== false) {
+                    window.__circleCheckInternet(true);
                 }
                 return false;
             }
