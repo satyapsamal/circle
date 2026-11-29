@@ -41,9 +41,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
 
     <script>
-        // Circle AI is online-only. Keep the complete app locked until a fresh
-        // same-origin GET confirms that the live site is reachable. This probe
-        // deliberately bypasses the Service Worker and the browser HTTP cache.
+        // Circle AI is online-only. Keep the app behind the branded lock screen
+        // until the live site is reachable AND the active Service Worker has
+        // finished refreshing the current cache. Failed asset downloads retain
+        // their previous good cached copy.
         (function () {
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
@@ -54,6 +55,8 @@
             let activeController = null;
             let activeCheck = null;
             let lastSuccessfulCheckAt = 0;
+            let cacheRefreshCompleteForSession = false;
+            let cacheRefreshPromise = null;
 
             function syncAppInteractivity(locked) {
                 const app = document.getElementById('app');
@@ -72,6 +75,7 @@
 
             function markOffline() {
                 generation += 1;
+                cacheRefreshCompleteForSession = false;
                 if (activeController) {
                     try { activeController.abort(); } catch (_) {}
                 }
@@ -89,9 +93,135 @@
                 window.dispatchEvent(new Event('circle:internet-restored'));
             }
 
+            function waitForWorkerState(worker, timeoutMs = 90000) {
+                return new Promise(resolve => {
+                    if (!worker) return resolve(false);
+                    if (worker.state === 'activated') return resolve(true);
+                    if (worker.state === 'redundant') return resolve(false);
+
+                    let finished = false;
+                    const finish = value => {
+                        if (finished) return;
+                        finished = true;
+                        clearTimeout(timer);
+                        worker.removeEventListener('statechange', onStateChange);
+                        resolve(value);
+                    };
+                    const onStateChange = () => {
+                        if (worker.state === 'activated') finish(true);
+                        else if (worker.state === 'redundant') finish(false);
+                    };
+                    const timer = setTimeout(() => finish(false), timeoutMs);
+                    worker.addEventListener('statechange', onStateChange);
+                });
+            }
+
+            async function getLatestActiveWorker() {
+                if (!('serviceWorker' in navigator)) return null;
+
+                const registration = await navigator.serviceWorker.register('./sw.js', {
+                    updateViaCache: 'none'
+                });
+
+                // Force a fresh Service Worker script check on each new page visit.
+                await registration.update();
+
+                // A newly downloaded worker uses skipWaiting(), but wait for its
+                // installation and activation before sending the cache-refresh job.
+                let installing = registration.installing;
+                if (installing) {
+                    const installed = await waitForWorkerState(installing, 120000);
+                    if (!installed) return null;
+                }
+
+                if (registration.waiting) {
+                    registration.waiting.postMessage({ type: 'CIRCLE_SKIP_WAITING' });
+                    const activated = await waitForWorkerState(registration.waiting, 120000);
+                    if (!activated) return null;
+                }
+
+                let active = registration.active;
+                if (!active || active.state !== 'activated') {
+                    const readyRegistration = await Promise.race([
+                        navigator.serviceWorker.ready,
+                        new Promise(resolve => setTimeout(() => resolve(null), 120000))
+                    ]);
+                    active = registration.active || readyRegistration?.active || null;
+                }
+
+                return active && active.state === 'activated' ? active : null;
+            }
+
+            function askWorkerToRefreshCache(worker) {
+                return new Promise(resolve => {
+                    if (!worker || typeof MessageChannel === 'undefined') {
+                        resolve(null);
+                        return;
+                    }
+
+                    const channel = new MessageChannel();
+                    let finished = false;
+                    const timer = setTimeout(() => finish(null), 10 * 60 * 1000);
+
+                    function finish(result) {
+                        if (finished) return;
+                        finished = true;
+                        clearTimeout(timer);
+                        try { channel.port1.close(); } catch (_) {}
+                        resolve(result);
+                    }
+
+                    channel.port1.onmessage = event => finish(event.data || null);
+                    channel.port1.onmessageerror = () => finish(null);
+
+                    try {
+                        worker.postMessage({ type: 'CIRCLE_REFRESH_ALL_CACHED_ASSETS' }, [channel.port2]);
+                    } catch (_) {
+                        finish(null);
+                    }
+                });
+            }
+
+            function refreshLatestCacheBeforeUnlock() {
+                if (cacheRefreshCompleteForSession) return Promise.resolve(true);
+                if (cacheRefreshPromise) return cacheRefreshPromise;
+
+                cacheRefreshPromise = (async () => {
+                    try {
+                        // Browsers without Service Worker support can still use
+                        // the live website after the same-origin connection check.
+                        if (!('serviceWorker' in navigator)) return true;
+
+                        const worker = await getLatestActiveWorker();
+                        if (!worker) return false;
+
+                        const result = await askWorkerToRefreshCache(worker);
+                        if (!result || result.ok !== true || result.shellUpdated !== true) {
+                            console.warn('[Circle AI] Cache refresh did not complete:', result);
+                            return false;
+                        }
+
+                        cacheRefreshCompleteForSession = true;
+                        if (result.failedAssets > 0) {
+                            console.warn(
+                                `[Circle AI] ${result.failedAssets} asset(s) could not be refreshed; previous cached copies were retained.`
+                            );
+                        }
+                        return true;
+                    } catch (error) {
+                        console.warn('[Circle AI] Waiting for cache refresh:', error);
+                        return false;
+                    }
+                })().finally(() => {
+                    cacheRefreshPromise = null;
+                });
+
+                return cacheRefreshPromise;
+            }
+
+            window.__circleRefreshCacheBeforeUnlock = refreshLatestCacheBeforeUnlock;
+
             function checkConnection(force = false) {
-                // Do not trust navigator.onLine as the final authority. Some
-                // devices report it inaccurately after Wi-Fi reconnects.
                 if (activeCheck && !force) return activeCheck;
 
                 if (activeController) {
@@ -101,8 +231,6 @@
                 const requestGeneration = ++generation;
                 const controller = new AbortController();
                 activeController = controller;
-                // Keep an already verified online session interactive during a
-                // routine heartbeat. The screen locks immediately if that check fails.
                 if (window.__circleInternetAvailable !== true) showLockedScreen(true);
 
                 const timeoutId = window.setTimeout(() => {
@@ -129,19 +257,29 @@
                         if (!response.ok || response.type === 'opaque') {
                             throw new Error('The Circle AI website is not reachable.');
                         }
-
-                        // Prevent downloading/decoding the image body for every heartbeat.
                         if (response.body) {
                             try { await response.body.cancel(); } catch (_) {}
+                        }
+                        if (requestGeneration !== generation) return false;
+
+                        // Do not reveal the app until the newest cache refresh has
+                        // finished. The loading screen stays visible for as long
+                        // as the current static-resource refresh takes.
+                        if (!cacheRefreshCompleteForSession) {
+                            showLockedScreen(true);
+                            const cacheReady = await refreshLatestCacheBeforeUnlock();
+                            if (requestGeneration !== generation) return false;
+                            if (!cacheReady) {
+                                showLockedScreen(true);
+                                return false;
+                            }
                         }
 
                         if (requestGeneration !== generation) return false;
                         markOnline();
                         return true;
                     } catch (_) {
-                        if (requestGeneration === generation) {
-                            showLockedScreen(false);
-                        }
+                        if (requestGeneration === generation) showLockedScreen(false);
                         return false;
                     } finally {
                         window.clearTimeout(timeoutId);
@@ -176,8 +314,8 @@
                 if (!document.hidden) checkConnection(true);
             });
 
-            // Retry more frequently while locked, and periodically while active
-            // to detect Wi-Fi connections that have no working internet access.
+            // Retry connection/cache refresh while locked. During normal use,
+            // only perform a lightweight reachability heartbeat periodically.
             window.setInterval(() => {
                 if (document.hidden) return;
                 if (window.__circleInternetAvailable === true &&
@@ -8064,22 +8202,9 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
     <script>
         /*******************************************************
          * SERVICE WORKER REGISTRATION
+         * Registration and update checks are coordinated by the startup gate.
+         * The app remains covered until the active worker refreshes its cache.
          *******************************************************/
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
-                    .then(registration => {
-                        // Check for a newer worker on each visit so changed assets
-                        // are picked up promptly without relying on the HTTP cache.
-                        registration.update().catch(error => {
-                            console.warn('Service worker update check was skipped:', error);
-                        });
-                    })
-                    .catch(error => {
-                        console.error('Service worker registration failed:', error);
-                    });
-            });
-        }
 
         /*******************************************************
          * PWA INSTALLATION LOGIC
