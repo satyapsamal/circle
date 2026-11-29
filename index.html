@@ -38,7 +38,7 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+    <link id="circle-google-fonts-stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
 
     <script>
         // Circle AI is online-only. Keep the app behind the branded lock screen
@@ -57,6 +57,8 @@
             let lastSuccessfulCheckAt = 0;
             let cacheRefreshCompleteForSession = false;
             let cacheRefreshPromise = null;
+            let fontsReadyForCurrentConnection = false;
+            let fontLoadPromise = null;
 
             function syncAppInteractivity(locked) {
                 const app = document.getElementById('app');
@@ -76,6 +78,8 @@
             function markOffline() {
                 generation += 1;
                 cacheRefreshCompleteForSession = false;
+                fontsReadyForCurrentConnection = false;
+                fontLoadPromise = null;
                 if (activeController) {
                     try { activeController.abort(); } catch (_) {}
                 }
@@ -182,6 +186,117 @@
                 });
             }
 
+            function withFontTimeout(promise, timeoutMs, label) {
+                return new Promise((resolve, reject) => {
+                    const timer = window.setTimeout(
+                        () => reject(new Error(`${label} timed out.`)),
+                        timeoutMs
+                    );
+                    Promise.resolve(promise).then(
+                        value => {
+                            window.clearTimeout(timer);
+                            resolve(value);
+                        },
+                        error => {
+                            window.clearTimeout(timer);
+                            reject(error);
+                        }
+                    );
+                });
+            }
+
+            async function forceReloadCircleGoogleFonts(requestGeneration) {
+                if (!document.fonts || typeof document.fonts.load !== 'function') {
+                    throw new Error('This browser does not support the Font Loading API.');
+                }
+
+                const existingLink = document.getElementById('circle-google-fonts-stylesheet');
+                const fontCssUrl = existingLink?.getAttribute('href') ||
+                    'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap';
+                const refreshedUrl = new URL(fontCssUrl, document.baseURI);
+                refreshedUrl.searchParams.set('circle_font_retry', `${Date.now()}-${requestGeneration}`);
+
+                // Replace the stylesheet with a fresh URL after each reconnect.
+                // This forces Google Fonts CSS to be requested again rather than
+                // leaving a failed offline stylesheet in place.
+                const freshLink = document.createElement('link');
+                freshLink.rel = 'stylesheet';
+                freshLink.href = refreshedUrl.href;
+                freshLink.crossOrigin = 'anonymous';
+                freshLink.id = `circle-google-fonts-retry-${requestGeneration}`;
+
+                const stylesheetLoaded = new Promise((resolve, reject) => {
+                    freshLink.onload = () => resolve(true);
+                    freshLink.onerror = () => reject(new Error('Google Fonts stylesheet could not be loaded.'));
+                });
+
+                document.head.appendChild(freshLink);
+                await withFontTimeout(stylesheetLoaded, 20000, 'Google Fonts stylesheet');
+
+                if (requestGeneration !== generation || navigator.onLine === false) {
+                    throw new Error('Connection changed while loading fonts.');
+                }
+
+                const requiredFonts = [
+                    ['400 16px "Montserrat"', 'Circle AI BBA 123'],
+                    ['500 16px "Montserrat"', 'Circle AI BBA 123'],
+                    ['600 16px "Montserrat"', 'Circle AI BBA 123'],
+                    ['400 16px "Playfair Display"', 'Circle AI BBA 123'],
+                    ['500 16px "Playfair Display"', 'Circle AI BBA 123'],
+                    ['600 16px "Playfair Display"', 'Circle AI BBA 123']
+                ];
+
+                // Explicitly request every font family/weight used by the UI.
+                const loadedFaces = await withFontTimeout(
+                    Promise.all(requiredFonts.map(([font, sample]) => document.fonts.load(font, sample))),
+                    30000,
+                    'Circle AI font files'
+                );
+
+                await withFontTimeout(document.fonts.ready, 15000, 'Browser font readiness');
+
+                if (requestGeneration !== generation || navigator.onLine === false) {
+                    throw new Error('Connection changed while verifying fonts.');
+                }
+
+                const allFacesLoaded = loadedFaces.every(faces => Array.isArray(faces) && faces.length > 0);
+                const allFontsAvailable = requiredFonts.every(([font, sample]) => document.fonts.check(font, sample));
+
+                if (!allFacesLoaded || !allFontsAvailable) {
+                    throw new Error('One or more required Circle AI fonts are not available yet.');
+                }
+
+                // Keep exactly one active Google Fonts stylesheet after successful load.
+                freshLink.id = 'circle-google-fonts-stylesheet';
+                if (existingLink && existingLink !== freshLink) existingLink.remove();
+
+                document.documentElement.classList.add('circle-fonts-ready');
+                return true;
+            }
+
+            function ensureCircleFontsForConnection(requestGeneration) {
+                if (fontsReadyForCurrentConnection) return Promise.resolve(true);
+                if (fontLoadPromise) return fontLoadPromise;
+
+                fontLoadPromise = forceReloadCircleGoogleFonts(requestGeneration)
+                    .then(() => {
+                        if (requestGeneration !== generation) return false;
+                        fontsReadyForCurrentConnection = true;
+                        return true;
+                    })
+                    .catch(error => {
+                        const failedLink = document.getElementById(`circle-google-fonts-retry-${requestGeneration}`);
+                        if (failedLink) failedLink.remove();
+                        console.warn('[Circle AI] Waiting for Montserrat and Playfair Display:', error);
+                        return false;
+                    })
+                    .finally(() => {
+                        fontLoadPromise = null;
+                    });
+
+                return fontLoadPromise;
+            }
+
             function refreshLatestCacheBeforeUnlock() {
                 if (cacheRefreshCompleteForSession) return Promise.resolve(true);
                 if (cacheRefreshPromise) return cacheRefreshPromise;
@@ -276,10 +391,26 @@
                         }
 
                         if (requestGeneration !== generation) return false;
+
+                        // Re-fetch and verify Montserrat and Playfair Display on
+                        // every fresh connection, including Wi-Fi reconnection.
+                        // Keep the branded loading screen visible until all
+                        // requested font weights have actually loaded.
+                        const fontsReady = await ensureCircleFontsForConnection(requestGeneration);
+                        if (requestGeneration !== generation) return false;
+                        if (!fontsReady) {
+                            showLockedScreen(true);
+                            return false;
+                        }
+
                         markOnline();
                         return true;
                     } catch (_) {
-                        if (requestGeneration === generation) showLockedScreen(false);
+                        if (requestGeneration === generation) {
+                            fontsReadyForCurrentConnection = false;
+                            fontLoadPromise = null;
+                            showLockedScreen(false);
+                        }
                         return false;
                     } finally {
                         window.clearTimeout(timeoutId);
