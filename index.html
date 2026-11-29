@@ -41,6 +41,155 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
 
     <script>
+        // Circle AI is online-only. Keep the complete app locked until a fresh
+        // same-origin GET confirms that the live site is reachable. This probe
+        // deliberately bypasses the Service Worker and the browser HTTP cache.
+        (function () {
+            const root = document.documentElement;
+            const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
+            root.classList.add('circle-offline-lock', 'circle-connection-checking');
+            window.__circleInternetAvailable = false;
+
+            let generation = 0;
+            let activeController = null;
+            let activeCheck = null;
+            let lastSuccessfulCheckAt = 0;
+
+            function syncAppInteractivity(locked) {
+                const app = document.getElementById('app');
+                if (!app) return;
+                if (locked) app.setAttribute('inert', '');
+                else app.removeAttribute('inert');
+            }
+
+            function showLockedScreen(checking) {
+                syncAppInteractivity(true);
+                window.__circleInternetAvailable = false;
+                root.classList.add('circle-offline-lock');
+                root.classList.toggle('circle-connection-checking', Boolean(checking));
+                root.classList.remove('circle-online-ready');
+            }
+
+            function markOffline() {
+                generation += 1;
+                if (activeController) {
+                    try { activeController.abort(); } catch (_) {}
+                }
+                activeController = null;
+                activeCheck = null;
+                showLockedScreen(false);
+            }
+
+            function markOnline() {
+                lastSuccessfulCheckAt = Date.now();
+                syncAppInteractivity(false);
+                window.__circleInternetAvailable = true;
+                root.classList.remove('circle-offline-lock', 'circle-connection-checking');
+                root.classList.add('circle-online-ready');
+                window.dispatchEvent(new Event('circle:internet-restored'));
+            }
+
+            function checkConnection(force = false) {
+                // Do not trust navigator.onLine as the final authority. Some
+                // devices report it inaccurately after Wi-Fi reconnects.
+                if (activeCheck && !force) return activeCheck;
+
+                if (activeController) {
+                    try { activeController.abort(); } catch (_) {}
+                }
+
+                const requestGeneration = ++generation;
+                const controller = new AbortController();
+                activeController = controller;
+                // Keep an already verified online session interactive during a
+                // routine heartbeat. The screen locks immediately if that check fails.
+                if (window.__circleInternetAvailable !== true) showLockedScreen(true);
+
+                const timeoutId = window.setTimeout(() => {
+                    try { controller.abort(); } catch (_) {}
+                }, 8000);
+
+                const task = (async () => {
+                    try {
+                        const pingUrl = new URL('./circle.png', document.baseURI);
+                        pingUrl.searchParams.set('__circle_ping', `${Date.now()}-${requestGeneration}`);
+
+                        const response = await fetch(pingUrl.href, {
+                            method: 'GET',
+                            cache: 'no-store',
+                            credentials: 'same-origin',
+                            redirect: 'follow',
+                            headers: {
+                                'Cache-Control': 'no-cache, no-store',
+                                'Pragma': 'no-cache'
+                            },
+                            signal: controller.signal
+                        });
+
+                        if (!response.ok || response.type === 'opaque') {
+                            throw new Error('The Circle AI website is not reachable.');
+                        }
+
+                        // Prevent downloading/decoding the image body for every heartbeat.
+                        if (response.body) {
+                            try { await response.body.cancel(); } catch (_) {}
+                        }
+
+                        if (requestGeneration !== generation) return false;
+                        markOnline();
+                        return true;
+                    } catch (_) {
+                        if (requestGeneration === generation) {
+                            showLockedScreen(false);
+                        }
+                        return false;
+                    } finally {
+                        window.clearTimeout(timeoutId);
+                        if (requestGeneration === generation) {
+                            activeController = null;
+                            activeCheck = null;
+                        }
+                    }
+                })();
+
+                activeCheck = task;
+                return task;
+            }
+
+            window.__circleCheckInternet = checkConnection;
+            window.__circleMarkInternetOffline = markOffline;
+
+            document.addEventListener('DOMContentLoaded', () => {
+                syncAppInteractivity(window.__circleInternetAvailable !== true);
+            });
+
+            window.addEventListener('offline', markOffline);
+            window.addEventListener('online', () => {
+                showLockedScreen(true);
+                checkConnection(true);
+            });
+            window.addEventListener('focus', () => {
+                if (!document.hidden) checkConnection(true);
+            });
+            window.addEventListener('pageshow', () => checkConnection(true));
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) checkConnection(true);
+            });
+
+            // Retry more frequently while locked, and periodically while active
+            // to detect Wi-Fi connections that have no working internet access.
+            window.setInterval(() => {
+                if (document.hidden) return;
+                if (window.__circleInternetAvailable === true &&
+                    Date.now() - lastSuccessfulCheckAt < 30000) return;
+                checkConnection(false);
+            }, 8000);
+
+            checkConnection(true);
+        })();
+    </script>
+
+    <script>
         // Show an immediate branded startup cover for returning students while
         // their saved profile photo is checked. This avoids a blank 2–3 second pause.
         (function () {
@@ -104,6 +253,77 @@
             height: 120px;
             object-fit: contain;
             opacity: .96;
+        }
+
+
+        /* Full-screen online-only gate. The application stays covered until
+           a live same-origin connectivity check succeeds. */
+        #circle-offline-screen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2147483647;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+        }
+        html.circle-offline-lock #circle-offline-screen { display: flex; }
+        html.circle-offline-lock #app {
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+        #circle-offline-screen .circle-offline-logo {
+            display: block;
+            width: 120px;
+            height: 120px;
+            object-fit: contain;
+            opacity: .97;
+        }
+        #circle-offline-toast {
+            display: none;
+            position: absolute;
+            left: 50%;
+            bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+            transform: translateX(-50%);
+            align-items: center;
+            justify-content: flex-start;
+            gap: 10px;
+            width: max-content;
+            max-width: calc(100vw - 32px);
+            padding: 12px 16px;
+            border: 1px solid rgba(255,255,255,.18);
+            border-radius: 22px;
+            background: rgba(32,32,32,.94);
+            color: #fff;
+            font-family: var(--font-conversational), Arial, sans-serif;
+            font-size: 12px;
+            line-height: 1.45;
+            font-weight: 500;
+            text-align: left;
+            box-shadow: 0 8px 32px rgba(0,0,0,.45);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+        }
+        html.circle-offline-lock #circle-offline-toast {
+            display: flex;
+        }
+        .circle-offline-spinner {
+            display: inline-block;
+            flex: 0 0 15px;
+            width: 15px;
+            height: 15px;
+            border: 2px solid rgba(255,255,255,.28);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: circle-offline-spin .78s linear infinite;
+        }
+        @keyframes circle-offline-spin {
+            to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .circle-offline-spinner { animation-duration: 1.8s; }
         }
 
         /* 
@@ -7207,6 +7427,14 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
 </head>
 <body>
 
+    <div id="circle-offline-screen" role="status" aria-live="polite">
+        <img class="circle-offline-logo" src="circle.png" alt="Circle AI">
+        <div id="circle-offline-toast">
+            <span class="circle-offline-spinner" aria-hidden="true"></span>
+            <span>You’ll need an internet connection to continue.</span>
+        </div>
+    </div>
+
     <div id="startup-splash" aria-hidden="true">
         <div class="startup-splash-content">
             <img class="startup-splash-logo" src="circle.png" alt="Circle AI">
@@ -11217,8 +11445,12 @@ Thank you for learning and growing with The Circle.` ,
 
             // Predictor submissions are also logged in Google Sheets, so require
             // a live connection before calculating or displaying the result.
-            if (navigator.onLine === false) {
-                showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, 4500);
+            if (navigator.onLine === false || window.__circleInternetAvailable !== true) {
+                if (typeof window.__circleMarkInternetOffline === 'function') {
+                    window.__circleMarkInternetOffline();
+                } else {
+                    showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, 4500);
+                }
                 return;
             }
 
@@ -11677,8 +11909,12 @@ Thank you for learning and growing with The Circle.` ,
         // prevents offline use without adding a network request to every click.
         const CIRCLE_OFFLINE_TOAST_MESSAGE = 'You’ll need an internet connection to continue.';
         function requireCircleInternet(_feature, duration = 4500) {
-            if (navigator.onLine === false) {
-                showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, duration);
+            if (navigator.onLine === false || window.__circleInternetAvailable !== true) {
+                if (typeof window.__circleMarkInternetOffline === 'function') {
+                    window.__circleMarkInternetOffline();
+                } else {
+                    showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, duration);
+                }
                 return false;
             }
             return true;
@@ -13916,7 +14152,7 @@ setInterval(() => {
          * LEARN ENGINE
          * ===================================================== */
         function scheduleLearnExperiencePreload() {
-            if (learnPreloadStarted || navigator.onLine === false) return;
+            if (learnPreloadStarted || navigator.onLine === false || window.__circleInternetAvailable !== true) return;
             const preload = () => preloadLearnExperience();
 
             // Use idle time where available so YouTube work never delays the Ask screen.
@@ -13928,7 +14164,7 @@ setInterval(() => {
         }
 
         function preloadLearnExperience() {
-            if (learnPreloadStarted || navigator.onLine === false) return;
+            if (learnPreloadStarted || navigator.onLine === false || window.__circleInternetAvailable !== true) return;
             learnPreloadStarted = true;
 
             const layer = document.getElementById('learn-layer');
@@ -13945,11 +14181,8 @@ setInterval(() => {
             else ensureLearnPlayerAPI();
         }
 
-        // If the app starts offline, initialise Learn only after connectivity returns.
-        window.addEventListener('online', scheduleLearnExperiencePreload);
-        window.addEventListener('offline', () => {
-            showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, 4500);
-        });
+        // Warm up Learn only after the same-origin connectivity probe succeeds.
+        window.addEventListener('circle:internet-restored', scheduleLearnExperiencePreload);
 
         function preloadLearnPlaylistThumbnails(videoIds) {
             if (!Array.isArray(videoIds) || !videoIds.length) return;
