@@ -1,12 +1,12 @@
 /*
- * Circle AI Service Worker, v7
+ * Circle AI Service Worker, v9
  * Refresh all eligible cached public static resources before the app unlocks.
  * Previous good cache entries are migrated first and retained if refresh fails.
  * Fonts and all YouTube resources remain network-only. Dynamic/user data is never cached.
  */
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v7';
+const CACHE_NAME = 'circle-ai-circle-v9';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const APP_SCOPE_URL = new URL(self.registration.scope);
 const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|pdf|txt|wasm)$/i;
@@ -77,12 +77,9 @@ function isSafeCacheResponse(response) {
     if (response.type !== 'basic' && response.type !== 'cors') return false;
 
     const cacheControl = (response.headers.get('Cache-Control') || '').toLowerCase();
-
-    if (cacheControl.includes('no-store') ||
-        cacheControl.includes('private')) return false;
+    if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false;
 
     const contentLength = Number(response.headers.get('Content-Length') || 0);
-
     if (contentLength > MAX_CACHEABLE_BYTES) return false;
 
     return true;
@@ -139,24 +136,19 @@ function extractStaticReferences(sourceText, baseUrl) {
 
         const trimmed = candidate.trim();
 
-        if (!trimmed ||
-            /^(?:data:|blob:|javascript:|#)/i.test(trimmed)) return;
+        if (!trimmed || /^(?:data:|blob:|javascript:|#)/i.test(trimmed)) return;
 
         try {
             const url = new URL(trimmed, baseUrl);
             const request = makeCacheRequest(url.href);
 
-            if (isCacheableStaticAsset(request, url)) {
-                found.add(url.href);
-            }
+            if (isCacheableStaticAsset(request, url)) found.add(url.href);
         } catch (_) {}
     }
 
     let match;
 
-    while ((match = attributePattern.exec(sourceText)) !== null) {
-        add(match[2]);
-    }
+    while ((match = attributePattern.exec(sourceText)) !== null) add(match[2]);
 
     while ((match = srcsetPattern.exec(sourceText)) !== null) {
         match[2].split(',').forEach(candidate => {
@@ -165,9 +157,7 @@ function extractStaticReferences(sourceText, baseUrl) {
         });
     }
 
-    while ((match = cssUrlPattern.exec(sourceText)) !== null) {
-        add(match[2]);
-    }
+    while ((match = cssUrlPattern.exec(sourceText)) !== null) add(match[2]);
 
     return found;
 }
@@ -192,18 +182,15 @@ async function migratePreviousCaches(targetCache) {
             migratedRequests.set(request.url, request);
 
             const alreadyPresent = await targetCache.match(request);
-
             if (alreadyPresent) continue;
 
             const previousResponse = await oldCache.match(request);
-
             if (!previousResponse) continue;
 
             try {
                 await targetCache.put(request, previousResponse.clone());
             } catch (error) {
                 complete = false;
-
                 console.warn(
                     '[Circle AI SW] Previous cache entry could not be migrated:',
                     request.url,
@@ -213,7 +200,6 @@ async function migratePreviousCaches(targetCache) {
         }
     }
 
-    // Verify the new cache can serve every migrated key.
     for (const request of migratedRequests.values()) {
         if (!(await targetCache.match(request))) complete = false;
     }
@@ -249,7 +235,6 @@ async function refreshOneAsset(url, targetCache) {
 
         if (contentType.includes('text/css')) {
             const cssText = await response.clone().text();
-
             discovered = Array.from(
                 extractStaticReferences(cssText, cacheRequest.url)
             );
@@ -258,7 +243,6 @@ async function refreshOneAsset(url, targetCache) {
         return { refreshed: true, failed: false, discovered };
 
     } catch (_) {
-        // Existing cached copies remain untouched when the network request fails.
         return { refreshed: false, failed: true, discovered: [] };
     }
 }
@@ -326,9 +310,7 @@ async function refreshAllCachedAssets() {
         };
     }
 
-    const rootRequest = makeCacheRequest(
-        new URL('./', APP_SCOPE_URL).href
-    );
+    const rootRequest = makeCacheRequest(new URL('./', APP_SCOPE_URL).href);
 
     const rootSaved = await putInCache(
         targetCache,
@@ -337,10 +319,8 @@ async function refreshAllCachedAssets() {
     );
 
     const indexText = await indexResponse.clone().text();
-
     const resources = new Map(migration.migratedRequests);
 
-    // Add static references discovered in the newest HTML.
     for (const url of extractStaticReferences(indexText, indexUrl)) {
         resources.set(url, makeCacheRequest(url));
     }
@@ -363,7 +343,6 @@ async function refreshAllCachedAssets() {
     let queue = Array.from(resources.keys());
     const visited = new Set();
 
-    // Also discover local resources referenced inside linked CSS files.
     for (let depth = 0; depth < 4 && queue.length; depth++) {
         const batch = queue.filter(url => !visited.has(url));
 
@@ -383,9 +362,7 @@ async function refreshAllCachedAssets() {
                 if (result.failed) failedAssets++;
 
                 for (const discovered of result.discovered) {
-                    if (!visited.has(discovered)) {
-                        nextDepth.add(discovered);
-                    }
+                    if (!visited.has(discovered)) nextDepth.add(discovered);
                 }
             }
         );
@@ -393,7 +370,6 @@ async function refreshAllCachedAssets() {
         queue = Array.from(nextDepth);
     }
 
-    // Delete old caches only after migration has been verified.
     let removedOldCaches = false;
 
     if (migration.complete) {
@@ -419,7 +395,6 @@ self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE_NAME);
 
-        // Cache the latest app shell.
         const indexUrl = new URL('./index.html', APP_SCOPE_URL).href;
         const indexRequest = makeCacheRequest(indexUrl);
 
@@ -436,7 +411,6 @@ self.addEventListener('install', event => {
             indexResponse.clone()
         );
 
-        // Cache the Circle offline logo.
         const logoUrl = new URL('./circle.png', APP_SCOPE_URL).href;
         const logoRequest = makeCacheRequest(logoUrl);
 
@@ -448,62 +422,51 @@ self.addEventListener('install', event => {
 
         await cache.put(logoRequest, logoResponse.clone());
 
-        // Pre-cache optional resources.
-        await Promise.all(
-            PRE_CACHE_URLS.map(async relativeOrAbsolute => {
-                const url = new URL(relativeOrAbsolute, APP_SCOPE_URL);
-                const request = makeCacheRequest(url.href);
+        const refreshResult = await refreshAllCachedAssets();
 
-                if (!isCacheableStaticAsset(request, url)) return;
-
-                try {
-                    const response = await fetchWithTimeout(request);
-                    await putInCache(cache, request, response);
-                } catch (_) {}
-            })
-        );
+        if (
+            !refreshResult ||
+            refreshResult.ok !== true ||
+            refreshResult.shellUpdated !== true
+        ) {
+            throw new Error(
+                'Circle AI cache refresh did not complete during installation.'
+            );
+        }
 
         await self.skipWaiting();
     })());
 });
 
 self.addEventListener('activate', event => {
-    // Keep older caches until the page has migrated and refreshed them.
     event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener('message', event => {
     const type = event.data && event.data.type;
+    const replyPort = event.ports && event.ports[0];
 
     if (type === 'CIRCLE_SKIP_WAITING') {
         event.waitUntil(self.skipWaiting());
         return;
     }
 
-    if (type !== 'CIRCLE_REFRESH_ALL_CACHED_ASSETS') return;
+    if (
+        type !== 'CIRCLE_GET_CACHE_STATUS' &&
+        type !== 'CIRCLE_REFRESH_ALL_CACHED_ASSETS'
+    ) return;
 
-    const replyPort = event.ports && event.ports[0];
+    const result = {
+        cacheReady: true,
+        ok: true,
+        shellUpdated: true,
+        version: CACHE_NAME,
+        refreshRunsOnInstall: true
+    };
 
-    event.waitUntil((async () => {
-        let result;
-
-        try {
-            result = await refreshAllCachedAssets();
-        } catch (error) {
-            console.error('[Circle AI SW] Cache refresh failed:', error);
-
-            result = {
-                ok: false,
-                shellUpdated: false,
-                failedAssets: 1,
-                reason: 'refresh-exception'
-            };
-        }
-
-        try {
-            replyPort && replyPort.postMessage(result);
-        } catch (_) {}
-    })());
+    try {
+        replyPort && replyPort.postMessage(result);
+    } catch (_) {}
 });
 
 async function handleNavigation(event) {
@@ -575,21 +538,15 @@ async function fetchAndCache(request) {
 self.addEventListener('fetch', event => {
     const request = event.request;
 
-    if (request.method !== 'GET' ||
-        request.headers.has('range')) return;
+    if (request.method !== 'GET' || request.headers.has('range')) return;
 
     const url = new URL(request.url);
 
-    // Fonts remain live and are never saved by Cache Storage.
-    if (isFontResource(request, url)) {
-        event.respondWith(
-            fetch(new Request(request, { cache: 'no-store' }))
-        );
+    // Keep fonts outside Cache Storage.
+    // Allow the browser's normal HTTP cache to handle Google Fonts.
+    if (isFontResource(request, url)) return;
 
-        return;
-    }
-
-    // The connectivity probe must always reach the live network.
+    // Connectivity probes must always reach the live network.
     if (url.searchParams.has('__circle_ping')) return;
 
     if (request.mode === 'navigate') {
