@@ -6507,11 +6507,11 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
 }
 .donation-custom-input:focus { border-color: rgba(255,255,255,.28); }
  .donation-qr-wrap {
-    margin: 18px auto 12px; width: min(240px, 100%); aspect-ratio: 1 / 1; height: auto; padding: 10px;
+    margin: 18px auto 12px; width: min(240px, 100%); aspect-ratio: 1 / 1; height: auto; padding: 0;
     display: flex; align-items: center; justify-content: center;
-    box-sizing: border-box; border-radius: 15px; background: #fff;
+    box-sizing: border-box; border-radius: 15px; background: #fff; overflow: hidden;
 }
-#donation-qr { width: 220px; height: 220px; max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; }
+#donation-qr { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 15px; }
 .donation-qr-loading {
     width: 28px; height: 28px; border-radius: 50%;
     border: 2px solid rgba(0,0,0,.10);
@@ -17604,18 +17604,24 @@ module.exports = QRCode;
         context.fillStyle = light;
         context.fillRect(0, 0, canvas.width, canvas.height);
 
-        // Keep a four-module quiet zone on every side for reliable scanning.
+        // Preserve the standard four-module quiet zone while using the full
+        // white QR tile. Fractional module sizing avoids the extra blank bands
+        // caused by flooring the cell size; snapped pixel boundaries keep modules crisp.
         const marginModules = 4;
         const totalModules = moduleCount + marginModules * 2;
-        const cellSize = Math.floor(Math.min(canvas.width, canvas.height) / totalModules);
+        const cellSize = Math.min(canvas.width, canvas.height) / totalModules;
         const actualSize = cellSize * totalModules;
-        const offsetX = Math.floor((canvas.width - actualSize) / 2) + marginModules * cellSize;
-        const offsetY = Math.floor((canvas.height - actualSize) / 2) + marginModules * cellSize;
+        const offsetX = (canvas.width - actualSize) / 2 + marginModules * cellSize;
+        const offsetY = (canvas.height - actualSize) / 2 + marginModules * cellSize;
         context.fillStyle = dark;
         for (let row = 0; row < moduleCount; row++) {
+            const y0 = Math.round(offsetY + row * cellSize);
+            const y1 = Math.round(offsetY + (row + 1) * cellSize);
             for (let col = 0; col < moduleCount; col++) {
                 if (encoder.isDark(row, col)) {
-                    context.fillRect(offsetX + col * cellSize, offsetY + row * cellSize, cellSize, cellSize);
+                    const x0 = Math.round(offsetX + col * cellSize);
+                    const x1 = Math.round(offsetX + (col + 1) * cellSize);
+                    context.fillRect(x0, y0, x1 - x0, y1 - y0);
                 }
             }
         }
