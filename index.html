@@ -6,6 +6,7 @@
     <meta name="referrer" content="origin">
     <!-- Page Title and Search Metadata -->
     <title>Circle AI</title>
+    <!-- Cache contract: circle-ai-circle-v9. Bump sw.js and this gate together on releases. -->
     <meta name="description" content="Circle AI helps BBA students find programme information, exam updates, study resources and learning videos in one place, so they spend less time searching.">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="application-name" content="Circle AI">
@@ -48,6 +49,8 @@
         (function () {
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
+            const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v9';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 
@@ -67,12 +70,18 @@
                 else app.removeAttribute('inert');
             }
 
+            function setGateMessage(message) {
+                const messageNode = document.getElementById('circle-offline-toast-message');
+                if (messageNode) messageNode.textContent = message;
+            }
+
             function showLockedScreen(checking) {
                 syncAppInteractivity(true);
                 window.__circleInternetAvailable = false;
                 root.classList.add('circle-offline-lock');
                 root.classList.toggle('circle-connection-checking', Boolean(checking));
                 root.classList.remove('circle-online-ready');
+                setGateMessage(checking ? PREPARING_MESSAGE : OFFLINE_MESSAGE);
             }
 
             function markOffline() {
@@ -156,7 +165,7 @@
                 return active && active.state === 'activated' ? active : null;
             }
 
-            function askWorkerToRefreshCache(worker) {
+            function askWorkerForCacheStatus(worker) {
                 return new Promise(resolve => {
                     if (!worker || typeof MessageChannel === 'undefined') {
                         resolve(null);
@@ -165,7 +174,7 @@
 
                     const channel = new MessageChannel();
                     let finished = false;
-                    const timer = setTimeout(() => finish(null), 10 * 60 * 1000);
+                    const timer = setTimeout(() => finish(null), 8000);
 
                     function finish(result) {
                         if (finished) return;
@@ -179,7 +188,7 @@
                     channel.port1.onmessageerror = () => finish(null);
 
                     try {
-                        worker.postMessage({ type: 'CIRCLE_REFRESH_ALL_CACHED_ASSETS' }, [channel.port2]);
+                        worker.postMessage({ type: 'CIRCLE_GET_CACHE_STATUS' }, [channel.port2]);
                     } catch (_) {
                         finish(null);
                     }
@@ -210,28 +219,29 @@
                     throw new Error('This browser does not support the Font Loading API.');
                 }
 
-                const existingLink = document.getElementById('circle-google-fonts-stylesheet');
-                const fontCssUrl = existingLink?.getAttribute('href') ||
+                let fontLink = document.getElementById('circle-google-fonts-stylesheet');
+                const fontCssUrl = fontLink?.getAttribute('href') ||
                     'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap';
-                const refreshedUrl = new URL(fontCssUrl, document.baseURI);
-                refreshedUrl.searchParams.set('circle_font_retry', `${Date.now()}-${requestGeneration}`);
 
-                // Replace the stylesheet with a fresh URL after each reconnect.
-                // This forces Google Fonts CSS to be requested again rather than
-                // leaving a failed offline stylesheet in place.
-                const freshLink = document.createElement('link');
-                freshLink.rel = 'stylesheet';
-                freshLink.href = refreshedUrl.href;
-                freshLink.crossOrigin = 'anonymous';
-                freshLink.id = `circle-google-fonts-retry-${requestGeneration}`;
+                // Reuse the stable Google Fonts URL. Do not append a random query
+                // string: that would defeat the browser HTTP cache on every reconnect.
+                if (!fontLink || !fontLink.sheet) {
+                    if (fontLink) fontLink.remove();
 
-                const stylesheetLoaded = new Promise((resolve, reject) => {
-                    freshLink.onload = () => resolve(true);
-                    freshLink.onerror = () => reject(new Error('Google Fonts stylesheet could not be loaded.'));
-                });
+                    fontLink = document.createElement('link');
+                    fontLink.rel = 'stylesheet';
+                    fontLink.href = fontCssUrl;
+                    fontLink.crossOrigin = 'anonymous';
+                    fontLink.id = 'circle-google-fonts-stylesheet';
 
-                document.head.appendChild(freshLink);
-                await withFontTimeout(stylesheetLoaded, 20000, 'Google Fonts stylesheet');
+                    const stylesheetLoaded = new Promise((resolve, reject) => {
+                        fontLink.onload = () => resolve(true);
+                        fontLink.onerror = () => reject(new Error('Google Fonts stylesheet could not be loaded.'));
+                    });
+
+                    document.head.appendChild(fontLink);
+                    await withFontTimeout(stylesheetLoaded, 15000, 'Google Fonts stylesheet');
+                }
 
                 if (requestGeneration !== generation || navigator.onLine === false) {
                     throw new Error('Connection changed while loading fonts.');
@@ -246,14 +256,15 @@
                     ['600 16px "Playfair Display"', 'Circle AI BBA 123']
                 ];
 
-                // Explicitly request every font family/weight used by the UI.
+                // document.fonts.load reuses already-loaded faces and the browser's
+                // normal HTTP cache. It downloads only faces that are still missing.
                 const loadedFaces = await withFontTimeout(
                     Promise.all(requiredFonts.map(([font, sample]) => document.fonts.load(font, sample))),
-                    30000,
+                    20000,
                     'Circle AI font files'
                 );
 
-                await withFontTimeout(document.fonts.ready, 15000, 'Browser font readiness');
+                await withFontTimeout(document.fonts.ready, 12000, 'Browser font readiness');
 
                 if (requestGeneration !== generation || navigator.onLine === false) {
                     throw new Error('Connection changed while verifying fonts.');
@@ -265,10 +276,6 @@
                 if (!allFacesLoaded || !allFontsAvailable) {
                     throw new Error('One or more required Circle AI fonts are not available yet.');
                 }
-
-                // Keep exactly one active Google Fonts stylesheet after successful load.
-                freshLink.id = 'circle-google-fonts-stylesheet';
-                if (existingLink && existingLink !== freshLink) existingLink.remove();
 
                 document.documentElement.classList.add('circle-fonts-ready');
                 return true;
@@ -303,28 +310,24 @@
 
                 cacheRefreshPromise = (async () => {
                     try {
-                        // Browsers without Service Worker support can still use
-                        // the live website after the same-origin connection check.
+                        // The full cache refresh now happens during Service Worker
+                        // installation, only when its version changes. On normal
+                        // visits this is a lightweight active-worker status check.
                         if (!('serviceWorker' in navigator)) return true;
 
                         const worker = await getLatestActiveWorker();
                         if (!worker) return false;
 
-                        const result = await askWorkerToRefreshCache(worker);
-                        if (!result || result.ok !== true || result.shellUpdated !== true) {
-                            console.warn('[Circle AI] Cache refresh did not complete:', result);
+                        const status = await askWorkerForCacheStatus(worker);
+                        if (!status || status.cacheReady !== true || status.version !== REQUIRED_CACHE_VERSION) {
+                            console.warn('[Circle AI] Latest cache is not ready:', status);
                             return false;
                         }
 
                         cacheRefreshCompleteForSession = true;
-                        if (result.failedAssets > 0) {
-                            console.warn(
-                                `[Circle AI] ${result.failedAssets} asset(s) could not be refreshed; previous cached copies were retained.`
-                            );
-                        }
                         return true;
                     } catch (error) {
-                        console.warn('[Circle AI] Waiting for cache refresh:', error);
+                        console.warn('[Circle AI] Waiting for the latest app cache:', error);
                         return false;
                     }
                 })().finally(() => {
@@ -430,6 +433,13 @@
 
             document.addEventListener('DOMContentLoaded', () => {
                 syncAppInteractivity(window.__circleInternetAvailable !== true);
+                if (window.__circleInternetAvailable === true) {
+                    setGateMessage(PREPARING_MESSAGE);
+                } else if (navigator.onLine === false) {
+                    setGateMessage(OFFLINE_MESSAGE);
+                } else {
+                    setGateMessage(PREPARING_MESSAGE);
+                }
             });
 
             window.addEventListener('offline', markOffline);
@@ -7700,7 +7710,7 @@ body.circle-ask-mode #learn-layer .circle-learn-disclaimer {
         <img class="circle-offline-logo" src="circle.png" alt="Circle AI">
         <div id="circle-offline-toast">
             <span class="circle-offline-spinner" aria-hidden="true"></span>
-            <span>You’ll need an internet connection to continue.</span>
+            <span id="circle-offline-toast-message">We’re getting Circle AI ready. Please wait a moment.</span>
         </div>
     </div>
 
