@@ -1,3 +1,22 @@
+/* Circle AI self-hosted variable fonts.
+   Playfair Display is kept in its original TTF format and family name.
+   Montserrat is served as WOFF2 for smaller transfer size. */
+@font-face {
+    font-family: 'Montserrat';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('./fonts/Montserrat-VariableFont_wght.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'Playfair Display';
+    font-style: normal;
+    font-weight: 400 900;
+    font-display: swap;
+    src: url('./fonts/PlayfairDisplay-VariableFont_wght.ttf') format('truetype');
+}
+
 
 /* ===== Original inline style block 1 ===== */
 

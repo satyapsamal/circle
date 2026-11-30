@@ -6,7 +6,7 @@
     <meta name="referrer" content="origin">
     <!-- Page Title and Search Metadata -->
     <title>Circle AI</title>
-    <!-- Cache contract: circle-ai-circle-v12. Bump sw.js and this gate together on releases. -->
+    <!-- Cache contract: circle-ai-circle-v13. Bump sw.js and this gate together on releases. -->
     <meta name="description" content="Circle AI helps BBA students find programme information, exam updates, study resources and learning videos in one place, so they spend less time searching.">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="application-name" content="Circle AI">
@@ -36,10 +36,9 @@
     <meta name="twitter:image" content="https://raw.githubusercontent.com/satyapsamal/circle/main/circle-promo.png">
     <meta name="twitter:image:alt" content="Circle AI, a student-led BBA assistant for programme information, exam updates and study resources">
     
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link id="circle-google-fonts-stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Self-hosted fonts: preload the two upright variable faces used at startup. -->
+    <link rel="preload" href="./fonts/Montserrat-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="./fonts/PlayfairDisplay-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
 
     <script src="./circle-gate.js"></script>
 

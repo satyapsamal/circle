@@ -7,7 +7,7 @@
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
             const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
-            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v12';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v13';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 
@@ -178,37 +178,13 @@
                 });
             }
 
-            async function forceReloadCircleGoogleFonts(requestGeneration) {
+            async function loadAndVerifyCircleLocalFonts(requestGeneration) {
                 if (!document.fonts || typeof document.fonts.load !== 'function') {
                     throw new Error('This browser does not support the Font Loading API.');
                 }
 
-                let fontLink = document.getElementById('circle-google-fonts-stylesheet');
-                const fontCssUrl = fontLink?.getAttribute('href') ||
-                    'https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&family=Playfair+Display:wght@400;500;600&display=swap';
-
-                // Reuse the stable Google Fonts URL. Do not append a random query
-                // string: that would defeat the browser HTTP cache on every reconnect.
-                if (!fontLink || !fontLink.sheet) {
-                    if (fontLink) fontLink.remove();
-
-                    fontLink = document.createElement('link');
-                    fontLink.rel = 'stylesheet';
-                    fontLink.href = fontCssUrl;
-                    fontLink.crossOrigin = 'anonymous';
-                    fontLink.id = 'circle-google-fonts-stylesheet';
-
-                    const stylesheetLoaded = new Promise((resolve, reject) => {
-                        fontLink.onload = () => resolve(true);
-                        fontLink.onerror = () => reject(new Error('Google Fonts stylesheet could not be loaded.'));
-                    });
-
-                    document.head.appendChild(fontLink);
-                    await withFontTimeout(stylesheetLoaded, 15000, 'Google Fonts stylesheet');
-                }
-
                 if (requestGeneration !== generation || navigator.onLine === false) {
-                    throw new Error('Connection changed while loading fonts.');
+                    throw new Error('Connection changed while preparing fonts.');
                 }
 
                 const requiredFonts = [
@@ -220,18 +196,18 @@
                     ['600 16px "Playfair Display"', 'Circle AI BBA 123']
                 ];
 
-                // document.fonts.load reuses already-loaded faces and the browser's
-                // normal HTTP cache. It downloads only faces that are still missing.
+                // The local CSS defines variable font ranges. Loading each required
+                // weight verifies that the browser can use all three app weights.
                 const loadedFaces = await withFontTimeout(
                     Promise.all(requiredFonts.map(([font, sample]) => document.fonts.load(font, sample))),
                     20000,
-                    'Circle AI font files'
+                    'Locally hosted Circle AI font files'
                 );
 
                 await withFontTimeout(document.fonts.ready, 12000, 'Browser font readiness');
 
                 if (requestGeneration !== generation || navigator.onLine === false) {
-                    throw new Error('Connection changed while verifying fonts.');
+                    throw new Error('Connection changed while verifying local fonts.');
                 }
 
                 const allFacesLoaded = loadedFaces.every(faces => Array.isArray(faces) && faces.length > 0);
@@ -249,16 +225,14 @@
                 if (fontsReadyForCurrentConnection) return Promise.resolve(true);
                 if (fontLoadPromise) return fontLoadPromise;
 
-                fontLoadPromise = forceReloadCircleGoogleFonts(requestGeneration)
+                fontLoadPromise = loadAndVerifyCircleLocalFonts(requestGeneration)
                     .then(() => {
                         if (requestGeneration !== generation) return false;
                         fontsReadyForCurrentConnection = true;
                         return true;
                     })
                     .catch(error => {
-                        const failedLink = document.getElementById(`circle-google-fonts-retry-${requestGeneration}`);
-                        if (failedLink) failedLink.remove();
-                        console.warn('[Circle AI] Waiting for Montserrat and Playfair Display:', error);
+                        console.warn('[Circle AI] Waiting for locally hosted Montserrat and Playfair Display:', error);
                         return false;
                     })
                     .finally(() => {
@@ -370,10 +344,9 @@
 
                         if (requestGeneration !== generation) return false;
 
-                        // Re-fetch and verify Montserrat and Playfair Display on
-                        // every fresh connection, including Wi-Fi reconnection.
-                        // Keep the branded loading screen visible until all
-                        // requested font weights have actually loaded.
+                        // Verify the locally hosted Montserrat and Playfair Display
+                        // faces on each fresh connection. Their files are served from
+                        // the same-origin Service Worker cache, not Google Fonts.
                         const fontsReady = await ensureCircleFontsForConnection(requestGeneration);
                         if (requestGeneration !== generation) return false;
                         if (!fontsReady) {

@@ -1,15 +1,15 @@
 /*
- * Circle AI Service Worker, v12
+ * Circle AI Service Worker, v13
  * Refresh all eligible cached public static resources before the app unlocks.
  * Previous good cache entries are migrated first and retained if refresh fails.
- * Fonts and all YouTube resources remain network-only. Dynamic/user data is never cached.
+ * Google-hosted fonts and YouTube resources remain network-only. Local app fonts are cacheable; dynamic/user data is never cached.
  */
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v12';
+const CACHE_NAME = 'circle-ai-circle-v13';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const APP_SCOPE_URL = new URL(self.registration.scope);
-const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|pdf|txt|wasm)$/i;
+const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|pdf|txt|wasm|woff2?|ttf|otf)$/i;
 const YOUTUBE_HOST_PATTERN = /(^|\.)(?:youtube\.com|youtube-nocookie\.com|ytimg\.com)$/i;
 const RAW_GITHUB_HOST = 'raw.githubusercontent.com';
 const RAW_GITHUB_REPOSITORY_PREFIX = '/satyapsamal/circle/main/';
@@ -33,15 +33,13 @@ function isYouTubeResource(url) {
         url.hostname === 'img.youtube.com';
 }
 
-function isFontResource(request, url) {
-    return request.destination === 'font' ||
-        /\.(?:woff2?|ttf|otf)$/i.test(url.pathname) ||
-        url.hostname === 'fonts.googleapis.com' ||
+function isGoogleHostedFontResource(url) {
+    return url.hostname === 'fonts.googleapis.com' ||
         url.hostname === 'fonts.gstatic.com';
 }
 
 function isCacheableStaticAsset(request, url) {
-    if (isYouTubeResource(url) || isFontResource(request, url)) return false;
+    if (isYouTubeResource(url) || isGoogleHostedFontResource(url)) return false;
 
     if (url.origin === APP_SCOPE_URL.origin) {
         return isInsideAppScope(url) && STATIC_FILE_PATTERN.test(url.pathname);
@@ -57,7 +55,7 @@ function isCacheableStaticAsset(request, url) {
 
 function isRefreshableRequest(request) {
     const url = new URL(request.url);
-    if (request.method !== 'GET' || isYouTubeResource(url) || isFontResource(request, url)) {
+    if (request.method !== 'GET' || isYouTubeResource(url) || isGoogleHostedFontResource(url)) {
         return false;
     }
 
@@ -467,9 +465,9 @@ self.addEventListener('fetch', event => {
 
     const url = new URL(request.url);
 
-    // Fonts remain outside Cache Storage. Do not call respondWith(): allowing
-    // the browser's normal request path preserves its HTTP cache for Google Fonts.
-    if (isFontResource(request, url)) return;
+    // Google-hosted fonts remain outside Cache Storage. Same-origin Circle AI
+    // WOFF2/TTF files are treated as static app assets and cached normally.
+    if (isGoogleHostedFontResource(url)) return;
 
     // The connectivity probe must always reach the live network.
     if (url.searchParams.has('__circle_ping')) return;

@@ -1,0 +1,23 @@
+{
+  "phase": 3,
+  "cache_version": "circle-ai-circle-v13",
+  "javascript_syntax": "passed",
+  "css_top_level_rules": 814,
+  "css_parse_errors": 0,
+  "google_fonts_dependencies_in_page_code": 0,
+  "local_fonts": {
+    "Montserrat-VariableFont_wght.woff2": {
+      "bytes": 205384,
+      "source_bytes": 688600,
+      "format": "WOFF2",
+      "weight_range": "100 900"
+    },
+    "PlayfairDisplay-VariableFont_wght.ttf": {
+      "bytes": 301576,
+      "format": "TTF, original bytes unchanged",
+      "weight_range": "400 900"
+    }
+  },
+  "phase2_adaptive_learn_js_unchanged": true,
+  "live_browser_test": "not performed"
+}
