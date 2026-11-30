@@ -7,7 +7,7 @@
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
             const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
-            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v11';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v12';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 

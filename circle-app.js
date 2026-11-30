@@ -2448,6 +2448,26 @@ Thank you for learning and growing with The Circle.` ,
         let learnPreloadStarted = false;
         const learnPreloadedThumbnailIds = new Set();
         const learnThumbnailPreloadImages = new Set();
+
+        // Adaptive Learn preloading is based on local, privacy-preserving usage history.
+        const CIRCLE_LEARN_USAGE_STORAGE_KEY = 'circle_v2_learn_usage_pattern_v1';
+        const CIRCLE_LEARN_USAGE_CONFIG = Object.freeze({
+            qualifyingDays: 3,
+            qualifyingWindowDays: 7,
+            historyRetentionDays: 14,
+            minimumActiveSessionMs: 25000,
+            recentActivityWindowMs: 20000,
+            tickIntervalMs: 5000,
+            initialActivityGraceMs: 1200,
+            preloadCooldownMs: 6 * 60 * 60 * 1000,
+            thumbnailPreloadCount: 3
+        });
+        let learnUsageSession = null;
+        let learnUsageTickTimer = null;
+        let learnUsageActivityTrackingInstalled = false;
+        let learnPreloadEnvironmentListenersInstalled = false;
+        let learnPreloadIdleCallbackId = null;
+        let learnPreloadFallbackTimer = null;
         let learnLeftLayout = 'half';
         let profileEditPhotoDataUrl = profilePhotoDataUrl;
         let learnPendingNotePayload = null;
@@ -3495,7 +3515,7 @@ Thank you for learning and growing with The Circle.` ,
             
             document.getElementById('share-btn').classList.remove('hidden');
 
-            // Keep the first Ask render light, then warm up Learn without blocking it.
+            // Warm Learn in the background only when local usage history shows a regular habit.
             scheduleLearnExperiencePreload();
         }
 
@@ -6012,6 +6032,12 @@ setInterval(() => {
         function switchCircleMode(mode) {
             const askMode = mode !== 'learn';
             if (!askMode && !requireCircleInternet('Learn')) return;
+
+            if (askMode) {
+                finishLearnUsageSession();
+            } else {
+                cancelScheduledLearnExperiencePreload();
+            }
             document.body.classList.toggle('circle-ask-mode', askMode);
 
             if (!askMode) {
@@ -6022,6 +6048,7 @@ setInterval(() => {
 
                 document.getElementById('learn-layer').classList.remove('preload-only');
                 document.getElementById('learn-layer').classList.add('visible');
+                startLearnUsageSession();
                 document.getElementById('main-layer').classList.add('shell-hidden');
                 setShellModeButton('learn');
                 closeMoreMenu();
@@ -6086,24 +6113,249 @@ setInterval(() => {
         /* =====================================================
          * LEARN ENGINE
          * ===================================================== */
-        function scheduleLearnExperiencePreload() {
-            if (learnPreloadStarted || navigator.onLine === false || window.__circleInternetAvailable !== true) return;
-            const preload = () => preloadLearnExperience();
+        function getLearnLocalDateKey(date = new Date()) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
 
-            // Use idle time where available so YouTube work never delays the Ask screen.
+        function readLearnUsageState() {
+            let stored = {};
+            try {
+                stored = JSON.parse(localStorage.getItem(CIRCLE_LEARN_USAGE_STORAGE_KEY) || '{}') || {};
+            } catch (_) {
+                stored = {};
+            }
+
+            const today = new Date();
+            const oldestDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            oldestDate.setDate(oldestDate.getDate() - (CIRCLE_LEARN_USAGE_CONFIG.historyRetentionDays - 1));
+            const oldestAllowedKey = getLearnLocalDateKey(oldestDate);
+            const todayKey = getLearnLocalDateKey(today);
+            const validDays = Array.isArray(stored.engagedDays)
+                ? Array.from(new Set(stored.engagedDays.filter(day =>
+                    typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+                    day >= oldestAllowedKey && day <= todayKey
+                ))).sort()
+                : [];
+            const lastPreloadAttemptAt = Number(stored.lastPreloadAttemptAt || 0);
+
+            return {
+                version: 1,
+                engagedDays: validDays,
+                lastPreloadAttemptAt: Number.isFinite(lastPreloadAttemptAt) && lastPreloadAttemptAt > 0
+                    ? lastPreloadAttemptAt
+                    : 0
+            };
+        }
+
+        function saveLearnUsageState(state) {
+            try {
+                localStorage.setItem(CIRCLE_LEARN_USAGE_STORAGE_KEY, JSON.stringify({
+                    version: 1,
+                    engagedDays: Array.from(new Set(state.engagedDays || [])).sort(),
+                    lastPreloadAttemptAt: Number(state.lastPreloadAttemptAt || 0)
+                }));
+            } catch (_) {
+                // Usage history is an optional local optimisation, never a blocker for Learn.
+            }
+        }
+
+        function hasRegularLearnUsage() {
+            const state = readLearnUsageState();
+            const today = new Date();
+            const firstEligibleDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            firstEligibleDate.setDate(firstEligibleDate.getDate() - (CIRCLE_LEARN_USAGE_CONFIG.qualifyingWindowDays - 1));
+            const firstEligibleKey = getLearnLocalDateKey(firstEligibleDate);
+            const todayKey = getLearnLocalDateKey(today);
+            const recentDays = state.engagedDays.filter(day => day >= firstEligibleKey && day <= todayKey);
+            return recentDays.length >= CIRCLE_LEARN_USAGE_CONFIG.qualifyingDays;
+        }
+
+        function recordLearnEngagedDay() {
+            const state = readLearnUsageState();
+            const todayKey = getLearnLocalDateKey();
+            if (!state.engagedDays.includes(todayKey)) state.engagedDays.push(todayKey);
+            saveLearnUsageState(state);
+        }
+
+        function isLearnLayerVisible() {
+            const layer = document.getElementById('learn-layer');
+            return Boolean(layer && layer.classList.contains('visible'));
+        }
+
+        function isLearnPlayerCurrentlyPlaying() {
+            if (!learnPlayer || typeof learnPlayer.getPlayerState !== 'function') return false;
+            try {
+                const playingState = window.YT && window.YT.PlayerState
+                    ? window.YT.PlayerState.PLAYING
+                    : 1;
+                return learnPlayer.getPlayerState() === playingState;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function installLearnUsageActivityTracking() {
+            if (learnUsageActivityTrackingInstalled) return;
+            learnUsageActivityTrackingInstalled = true;
+
+            const markActivity = () => {
+                const session = learnUsageSession;
+                if (!session || !isLearnLayerVisible()) return;
+                const now = Date.now();
+                // Do not count the initial tap that merely opened the Learn tab.
+                if (now < session.ignoreInitialActivityUntil) return;
+                session.lastActivityAt = now;
+            };
+
+            ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'scroll', 'click'].forEach(type => {
+                document.addEventListener(type, markActivity, { passive: true, capture: true });
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (learnUsageSession) learnUsageSession.lastTickAt = Date.now();
+            });
+            window.addEventListener('pagehide', finishLearnUsageSession);
+        }
+
+        function startLearnUsageSession() {
+            if (learnUsageSession) return;
+            const now = Date.now();
+            learnUsageSession = {
+                activeMs: 0,
+                lastTickAt: now,
+                lastActivityAt: 0,
+                ignoreInitialActivityUntil: now + CIRCLE_LEARN_USAGE_CONFIG.initialActivityGraceMs,
+                engagementRecorded: false
+            };
+            installLearnUsageActivityTracking();
+            if (learnUsageTickTimer === null) {
+                learnUsageTickTimer = window.setInterval(
+                    recordLearnUsageTick,
+                    CIRCLE_LEARN_USAGE_CONFIG.tickIntervalMs
+                );
+            }
+        }
+
+        function recordLearnUsageTick() {
+            const session = learnUsageSession;
+            if (!session) return;
+
+            const now = Date.now();
+            const elapsed = Math.max(0, Math.min(
+                CIRCLE_LEARN_USAGE_CONFIG.tickIntervalMs * 2,
+                now - session.lastTickAt
+            ));
+            session.lastTickAt = now;
+
+            // Only foreground Learn time counts. Playing a lesson also counts as engagement.
+            if (document.visibilityState !== 'visible' || !isLearnLayerVisible()) return;
+            const recentInteraction = session.lastActivityAt > 0 &&
+                now - session.lastActivityAt <= CIRCLE_LEARN_USAGE_CONFIG.recentActivityWindowMs;
+            if (!recentInteraction && !isLearnPlayerCurrentlyPlaying()) return;
+
+            session.activeMs += elapsed;
+            if (!session.engagementRecorded &&
+                session.activeMs >= CIRCLE_LEARN_USAGE_CONFIG.minimumActiveSessionMs) {
+                session.engagementRecorded = true;
+                recordLearnEngagedDay();
+            }
+        }
+
+        function finishLearnUsageSession() {
+            if (!learnUsageSession) return;
+            recordLearnUsageTick();
+            learnUsageSession = null;
+            if (learnUsageTickTimer !== null) {
+                clearInterval(learnUsageTickTimer);
+                learnUsageTickTimer = null;
+            }
+        }
+
+        function cancelScheduledLearnExperiencePreload() {
+            if (learnPreloadIdleCallbackId !== null && typeof window.cancelIdleCallback === 'function') {
+                window.cancelIdleCallback(learnPreloadIdleCallbackId);
+            }
+            learnPreloadIdleCallbackId = null;
+            if (learnPreloadFallbackTimer !== null) {
+                clearTimeout(learnPreloadFallbackTimer);
+                learnPreloadFallbackTimer = null;
+            }
+        }
+
+        function canPreloadLearnInBackground() {
+            if (learnPreloadStarted || navigator.onLine === false ||
+                window.__circleInternetAvailable !== true) return false;
+            if (document.visibilityState !== 'visible' || document.hidden || isLearnLayerVisible()) return false;
+            if (!hasRegularLearnUsage()) return false;
+
+            const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (connection) {
+                if (connection.saveData === true) return false;
+                const effectiveType = String(connection.effectiveType || '').toLowerCase();
+                if (effectiveType === 'slow-2g' || effectiveType === '2g') return false;
+            }
+
+            const state = readLearnUsageState();
+            if (state.lastPreloadAttemptAt &&
+                Date.now() - state.lastPreloadAttemptAt < CIRCLE_LEARN_USAGE_CONFIG.preloadCooldownMs) {
+                return false;
+            }
+            return true;
+        }
+
+        function retryLearnExperiencePreload(delayMs = 1600) {
+            if (learnPreloadFallbackTimer !== null) return;
+            learnPreloadFallbackTimer = window.setTimeout(() => {
+                learnPreloadFallbackTimer = null;
+                scheduleLearnExperiencePreload();
+            }, delayMs);
+        }
+
+        function runScheduledLearnExperiencePreload(deadline) {
+            learnPreloadIdleCallbackId = null;
+            if (!canPreloadLearnInBackground()) return;
+            if (isProcessing) {
+                retryLearnExperiencePreload();
+                return;
+            }
+            if (deadline && !deadline.didTimeout && deadline.timeRemaining() < 25) {
+                retryLearnExperiencePreload(1000);
+                return;
+            }
+            preloadLearnExperience();
+        }
+
+        function scheduleLearnExperiencePreload() {
+            if (!canPreloadLearnInBackground()) return;
+            if (learnPreloadIdleCallbackId !== null || learnPreloadFallbackTimer !== null) return;
+
+            // Wait for a browser idle slot. On browsers without requestIdleCallback,
+            // use a delayed, rechecked fallback that never runs during Ask generation.
             if (typeof window.requestIdleCallback === 'function') {
-                window.requestIdleCallback(preload, { timeout: 2200 });
+                learnPreloadIdleCallbackId = window.requestIdleCallback(
+                    runScheduledLearnExperiencePreload,
+                    { timeout: 6500 }
+                );
             } else {
-                window.setTimeout(preload, 900);
+                learnPreloadFallbackTimer = window.setTimeout(() => {
+                    learnPreloadFallbackTimer = null;
+                    runScheduledLearnExperiencePreload(null);
+                }, 2500);
             }
         }
 
         function preloadLearnExperience() {
-            if (learnPreloadStarted || navigator.onLine === false || window.__circleInternetAvailable !== true) return;
-            learnPreloadStarted = true;
-
+            if (!canPreloadLearnInBackground() || isProcessing) return;
             const layer = document.getElementById('learn-layer');
             if (!layer) return;
+
+            learnPreloadStarted = true;
+            const state = readLearnUsageState();
+            state.lastPreloadAttemptAt = Date.now();
+            saveLearnUsageState(state);
 
             // Keep Learn laid out off-screen so its player can warm up while Ask stays visible.
             if (!layer.classList.contains('visible')) layer.classList.add('preload-only');
@@ -6111,47 +6363,66 @@ setInterval(() => {
             updateLearnCourseUI();
             renderLearnThumbnails();
 
-            // Load the API and create the existing paused player in the background.
+            // Load the API and create the existing paused player only for regular Learn users.
             if (window.YT && window.YT.Player) initializeLearnPlayer();
             else ensureLearnPlayerAPI();
         }
 
-        // Warm up Learn only after the same-origin connectivity probe succeeds.
+        function installLearnPreloadEnvironmentListeners() {
+            if (learnPreloadEnvironmentListenersInstalled) return;
+            learnPreloadEnvironmentListenersInstalled = true;
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') scheduleLearnExperiencePreload();
+                else cancelScheduledLearnExperiencePreload();
+            });
+            window.addEventListener('focus', scheduleLearnExperiencePreload);
+            window.addEventListener('pagehide', cancelScheduledLearnExperiencePreload);
+            window.addEventListener('pageshow', () => {
+                if (isLearnLayerVisible() && !learnUsageSession) startLearnUsageSession();
+                else scheduleLearnExperiencePreload();
+            });
+
+            const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (connection && typeof connection.addEventListener === 'function') {
+                connection.addEventListener('change', scheduleLearnExperiencePreload);
+            }
+        }
+
+        // Network restoration, a visible tab, or a suitable connection can trigger a fresh eligibility check.
+        installLearnPreloadEnvironmentListeners();
         window.addEventListener('circle:internet-restored', scheduleLearnExperiencePreload);
 
-        function preloadLearnPlaylistThumbnails(videoIds) {
+        function preloadLearnPlaylistThumbnails(videoIds, centerIndex = learnActiveIndex) {
             if (!Array.isArray(videoIds) || !videoIds.length) return;
-            const pendingIds = videoIds.filter(id => {
-                const normalized = String(id || '').trim();
-                if (!normalized || learnPreloadedThumbnailIds.has(normalized)) return false;
-                learnPreloadedThumbnailIds.add(normalized);
-                return true;
-            });
-            if (!pendingIds.length) return;
 
-            // Fetch a few low-priority images at a time to avoid competing with Ask.
-            let cursor = 0;
-            const loadNextBatch = () => {
-                const batch = pendingIds.slice(cursor, cursor + 5);
-                cursor += batch.length;
-                batch.forEach(videoId => {
-                    const image = new Image();
-                    image.decoding = 'async';
-                    image.loading = 'eager';
-                    try { image.fetchPriority = 'low'; } catch (_) {}
-                    learnThumbnailPreloadImages.add(image);
-                    const release = () => {
-                        image.onload = null;
-                        image.onerror = null;
-                        learnThumbnailPreloadImages.delete(image);
-                    };
-                    image.onload = release;
-                    image.onerror = release;
-                    image.src = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
-                });
-                if (cursor < pendingIds.length) window.setTimeout(loadNextBatch, 120);
-            };
-            loadNextBatch();
+            // Preload only the current lesson and its nearest neighbours. The rest
+            // remain native lazy-loaded images as the student scrolls the playlist.
+            const candidates = [centerIndex, centerIndex + 1, centerIndex + 2, centerIndex - 1];
+            const prioritizedIds = Array.from(new Set(candidates
+                .filter(index => Number.isInteger(index) && index >= 0 && index < videoIds.length)
+                .map(index => String(videoIds[index] || '').trim())
+                .filter(Boolean)))
+                .slice(0, CIRCLE_LEARN_USAGE_CONFIG.thumbnailPreloadCount);
+
+            prioritizedIds.forEach(videoId => {
+                if (learnPreloadedThumbnailIds.has(videoId)) return;
+                learnPreloadedThumbnailIds.add(videoId);
+
+                const image = new Image();
+                image.decoding = 'async';
+                image.loading = 'eager';
+                try { image.fetchPriority = 'low'; } catch (_) {}
+                learnThumbnailPreloadImages.add(image);
+                const release = () => {
+                    image.onload = null;
+                    image.onerror = null;
+                    learnThumbnailPreloadImages.delete(image);
+                };
+                image.onload = release;
+                image.onerror = release;
+                image.src = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/hqdefault.jpg`;
+            });
         }
 
         function ensureLearnPlayerAPI() {
@@ -6818,12 +7089,12 @@ setInterval(() => {
             const ids = safeLearnPlaylist();
             if (ids.length) {
                 learnPlaylistIds = ids;
-                preloadLearnPlaylistThumbnails(ids);
                 if (Number.isInteger(learnRestoringSavedIndex)) {
                     learnActiveIndex = Math.max(0, Math.min(learnRestoringSavedIndex, ids.length - 1));
                 } else {
                     learnActiveIndex = Math.max(0, Math.min(safeLearnPlaylistIndex(), ids.length - 1));
                 }
+                preloadLearnPlaylistThumbnails(ids, learnActiveIndex);
                 learnCourseStats[learnActiveCourseId] = { total: ids.length, updatedAt: Date.now() };
                 saveLearnAuxState();
                 renderLearnThumbnails();
@@ -6991,6 +7262,7 @@ setInterval(() => {
             learnRestoringSavedIndex = null;
             learnFocusSavedThumbnailPending = false;
             learnLastSkipKey = null;
+            preloadLearnPlaylistThumbnails(learnPlaylistIds, learnActiveIndex);
 
             const course = getLearnCourse(learnActiveCourseId);
             try {
