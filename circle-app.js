@@ -2699,16 +2699,15 @@ Thank you for learning and growing with The Circle.` ,
                     if (nameValidation.valid && photoValidation.valid) {
                         setTimeout(showProfileReminder, 4200);
 
-                        // Prepare Ask behind the logo splash, then keep the splash visible
-                        // for at least 2.5 seconds from the first returning-user paint.
+                        // Prepare the Ask interface behind the logo splash first.
+                        // Then hold the branded screen for a consistent 1.5 seconds
+                        // AFTER the interface is ready, so returning students never
+                        // see a half-positioned UI during the transition.
                         await startMainInterface({ deferStartupSplash: true });
                         switchCircleMode('ask');
 
-                        const splashStartedAt = Number(window.__circleReturningStartupStartedAt);
-                        const splashElapsed = Number.isFinite(splashStartedAt)
-                            ? performance.now() - splashStartedAt
-                            : 0;
-                        await sleep(Math.max(0, 2500 - splashElapsed));
+                        const RETURNING_SPLASH_HOLD_MS = 1500;
+                        await sleep(RETURNING_SPLASH_HOLD_MS);
                         document.documentElement.classList.add('circle-startup-ready');
 
                         startCircleDonationUsageTracker();

@@ -1,5 +1,5 @@
 /*
- * Circle AI online-first startup gate, v16.
+ * Circle AI online-first startup gate, v17.
  * The app unlocks only after a live deployment check and confirmation that the
  * active Service Worker follows the minimal-shell policy. App files are never
  * refreshed into Service Worker Cache Storage.
@@ -11,7 +11,7 @@
     const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
     const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
     const PAGE_BUILD_ID = document.querySelector('meta[name="circle-build"]')?.content || '';
-    const REQUIRED_SW_VERSION = 'circle-ai-circle-v16';
+    const REQUIRED_SW_VERSION = 'circle-ai-circle-v17';
     const REQUIRED_SW_POLICY = 'minimal-offline-shell';
     const PING_TIMEOUT_MS = 3500;
     const SW_READY_TIMEOUT_MS = 15000;

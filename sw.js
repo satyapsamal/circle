@@ -1,12 +1,12 @@
 /*
- * Circle AI Service Worker, v16.
+ * Circle AI Service Worker, v17.
  * Strict online-first policy: never cache or return the app HTML, CSS, JavaScript,
  * PDFs, API responses, or other application data. Cache only the tiny offline
  * fallback and the Circle AI brand assets (logo and self-hosted font files).
  */
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v16';
+const CACHE_NAME = 'circle-ai-circle-v17';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const POLICY_NAME = 'minimal-offline-shell';
 const APP_SCOPE_URL = new URL(self.registration.scope);
@@ -105,7 +105,7 @@ self.addEventListener('activate', event => {
 
         await self.clients.claim();
 
-        // The v16 offline shell is already installed, so the old app caches are
+        // The v17 offline shell is already installed, so the old app caches are
         // no longer needed. Remove them before refreshing existing app tabs.
         await Promise.all(previousAppCaches.map(name => caches.delete(name)));
 
@@ -118,7 +118,7 @@ self.addEventListener('activate', event => {
                 try {
                     const url = new URL(client.url);
                     if (!isInsideAppScope(url)) return;
-                    url.searchParams.set('__circle_sw_reload', '16');
+                    url.searchParams.set('__circle_sw_reload', '17');
                     // Initiate navigation without making activation wait for the new page load.
                     client.navigate(url.href).catch(error => {
                         console.warn('[Circle AI SW] Could not refresh an existing app tab:', error);

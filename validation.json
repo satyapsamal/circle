@@ -1,6 +1,6 @@
 {
-  "build_id": "circle-ai-online-first-v16",
-  "service_worker": "circle-ai-circle-v16",
+  "build_id": "circle-ai-online-first-v17",
+  "service_worker": "circle-ai-circle-v17",
   "policy": "strict-online-first",
   "cache_policy": {
     "allowed": [
@@ -25,6 +25,8 @@
     ]
   },
   "startup": {
+    "returning_user_splash_minimum_after_interface_ready_ms": 1500,
+    "returning_user_splash_fade_ms": 280,
     "requires_live_validation_json": true,
     "requires_matching_build_id": true,
     "requires_minimal_service_worker_policy": true,
@@ -41,6 +43,6 @@
     "preparing_message": "We’re getting Circle AI ready. Please wait a moment."
   },
   "heartbeat_interval_ms": 8000,
-  "legacy_cache_cleanup": "Old circle-ai-circle-* caches are removed after the v16 worker takes control.",
+  "legacy_cache_cleanup": "Old circle-ai-circle-* caches, including v16, are removed after the v17 worker takes control.",
   "live_browser_test": "Not performed. Requires deployment to GitHub Pages and testing on real browsers/devices."
 }
