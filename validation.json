@@ -1,31 +1,46 @@
 {
-  "change": "Strict offline vs preparing message rule",
-  "cache_version": "circle-ai-circle-v15",
-  "offline_message": "You\u2019ll need an internet connection to continue.",
-  "preparing_message": "We\u2019re getting Circle AI ready. Please wait a moment.",
-  "offline_message_rule": "Shown only when navigator.onLine is false or a live reachability probe fails.",
-  "preparing_message_rule": "Shown for all other locked/loading states including startup, update, cache refresh, font loading and confirmed reconnection.",
-  "online_event_behavior": "Does not switch from offline to preparing until live reachability ping succeeds.",
-  "javascript_syntax": {
-    "circle-gate.js": "passed",
-    "circle-app.js": "passed",
-    "sw.js": "passed"
+  "build_id": "circle-ai-online-first-v16",
+  "service_worker": "circle-ai-circle-v16",
+  "policy": "strict-online-first",
+  "cache_policy": {
+    "allowed": [
+      "offline.html",
+      "circle.png",
+      "fonts/Montserrat-VariableFont_wght.woff2",
+      "fonts/PlayfairDisplay-VariableFont_wght.ttf"
+    ],
+    "disallowed": [
+      "index.html",
+      "circle-gate.js",
+      "circle-returning-startup.js",
+      "circle-styles.css",
+      "circle-app.js",
+      "manifest.json",
+      "validation.json",
+      "practice-handbook PDFs",
+      "API responses",
+      "Google Sheets data",
+      "YouTube resources",
+      "user data"
+    ]
   },
-  "css_parse": {
-    "status": "passed",
-    "top_level_rules": 814,
-    "errors": 0
+  "startup": {
+    "requires_live_validation_json": true,
+    "requires_matching_build_id": true,
+    "requires_minimal_service_worker_policy": true,
+    "font_download_blocks_unlock": false,
+    "brand_asset_cache_warmup": "Runs after unlock for circle.png and local fonts; reuses browser HTTP-cache copies where available.",
+    "large_static_asset_refresh_blocks_unlock": false,
+    "silent_stale_app_fallback": false
   },
-  "fonts": "same local assets as v14",
-  "adaptive_learn_logic": "unchanged from v14",
-  "live_browser_test": "not performed",
-  "message_state_test": {
-    "initial_confirmed_offline_shows_offline_message": "passed",
-    "browser_online_event_does_not_change_message_before_live_ping": "passed",
-    "failed_live_ping_keeps_offline_message": "passed",
-    "successful_live_ping_switches_to_preparing_message": "passed",
-    "preparing_message_remains_during_cache_and_font_checks": "passed",
-    "app_unlocks_after_successful_checks": "passed",
-    "test_type": "Node.js simulation with mocked browser APIs; not a real browser test"
-  }
+  "offline_behavior": {
+    "active_app_locks_when_connectivity_is_lost": true,
+    "fresh_navigation_falls_back_only_to_offline_html": true,
+    "cached_application_is_never_opened_offline": true,
+    "offline_message": "You’ll need an internet connection to continue.",
+    "preparing_message": "We’re getting Circle AI ready. Please wait a moment."
+  },
+  "heartbeat_interval_ms": 8000,
+  "legacy_cache_cleanup": "Old circle-ai-circle-* caches are removed after the v16 worker takes control.",
+  "live_browser_test": "Not performed. Requires deployment to GitHub Pages and testing on real browsers/devices."
 }

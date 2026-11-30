@@ -3855,20 +3855,30 @@ Thank you for learning and growing with The Circle.` ,
         function requireCircleInternet(_feature, duration = 4500) {
             const lastVerifiedAt = Number(window.__circleInternetLastVerifiedAt || 0);
             const heartbeatIsStale = !lastVerifiedAt ||
-                (Date.now() - lastVerifiedAt) > 2500;
+                (Date.now() - lastVerifiedAt) > 12000;
+            const verificationIsMissing =
+                window.__circleInternetAvailable !== true || heartbeatIsStale;
 
-            if (
-                navigator.onLine === false ||
-                window.__circleInternetAvailable !== true ||
-                heartbeatIsStale
-            ) {
+            if (navigator.onLine === false) {
                 if (typeof window.__circleMarkInternetOffline === 'function') {
                     window.__circleMarkInternetOffline();
                 } else {
                     showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, duration);
                 }
-                if (typeof window.__circleCheckInternet === 'function' && navigator.onLine !== false) {
+                return false;
+            }
+
+            if (verificationIsMissing) {
+                // An old heartbeat means connectivity is unverified, not that
+                // the device is definitely offline. Show the preparing state and
+                // ask the gate to verify the live deployment again.
+                if (typeof window.__circleMarkInternetChecking === 'function') {
+                    window.__circleMarkInternetChecking();
+                }
+                if (typeof window.__circleCheckInternet === 'function') {
                     window.__circleCheckInternet(true);
+                } else {
+                    showToast(CIRCLE_OFFLINE_TOAST_MESSAGE, duration);
                 }
                 return false;
             }

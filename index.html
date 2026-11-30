@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="circle-offline-lock circle-connection-checking">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="referrer" content="origin">
     <!-- Page Title and Search Metadata -->
     <title>Circle AI</title>
-    <!-- Cache contract: circle-ai-circle-v15. Bump sw.js and this gate together on releases. -->
+    <!-- Online-first build contract: circle-ai-online-first-v16. Bump the build ID on every release and only change query versions for files whose contents changed. -->
+    <meta name="circle-build" content="circle-ai-online-first-v16">
     <meta name="description" content="Circle AI helps BBA students find programme information, exam updates, study resources and learning videos in one place, so they spend less time searching.">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <meta name="application-name" content="Circle AI">
@@ -40,7 +41,7 @@
     <link rel="preload" href="./fonts/Montserrat-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="./fonts/PlayfairDisplay-VariableFont_wght.ttf" as="font" type="font/ttf" crossorigin>
 
-    <script src="./circle-gate.js"></script>
+    <script src="./circle-gate.js?v=16"></script>
 
     <script src="./circle-returning-startup.js"></script>
 
@@ -743,7 +744,7 @@
         </section>
     </div>
 
-    <script src="./circle-app.js"></script>
+    <script src="./circle-app.js?v=16"></script>
 
 
 
