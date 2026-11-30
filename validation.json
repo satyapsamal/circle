@@ -1,6 +1,6 @@
 {
-  "build_id": "circle-ai-online-first-v17",
-  "service_worker": "circle-ai-circle-v17",
+  "build_id": "circle-ai-online-first-v18",
+  "service_worker": "circle-ai-circle-v18",
   "policy": "strict-online-first",
   "cache_policy": {
     "allowed": [
@@ -12,7 +12,6 @@
     "disallowed": [
       "index.html",
       "circle-gate.js",
-      "circle-returning-startup.js",
       "circle-styles.css",
       "circle-app.js",
       "manifest.json",
@@ -25,13 +24,21 @@
     ]
   },
   "startup": {
-    "returning_user_splash_minimum_after_interface_ready_ms": 1500,
-    "returning_user_splash_fade_ms": 280,
+    "single_loading_screen": true,
+    "screen_element": "#circle-offline-screen",
+    "screen_content": [
+      "circle.png logo",
+      "preparing/offline message badge"
+    ],
+    "separate_startup_splash_removed": true,
+    "returning_and_first_time_users_share_same_screen": true,
+    "minimum_hold_after_initial_interface_ready_ms": 1500,
+    "fade_out_ms": 280,
     "requires_live_validation_json": true,
     "requires_matching_build_id": true,
     "requires_minimal_service_worker_policy": true,
     "font_download_blocks_unlock": false,
-    "brand_asset_cache_warmup": "Runs after unlock for circle.png and local fonts; reuses browser HTTP-cache copies where available.",
+    "brand_asset_cache_warmup": "Runs after app unlock for circle.png and local fonts.",
     "large_static_asset_refresh_blocks_unlock": false,
     "silent_stale_app_fallback": false
   },
@@ -43,6 +50,12 @@
     "preparing_message": "We’re getting Circle AI ready. Please wait a moment."
   },
   "heartbeat_interval_ms": 8000,
-  "legacy_cache_cleanup": "Old circle-ai-circle-* caches, including v16, are removed after the v17 worker takes control.",
-  "live_browser_test": "Not performed. Requires deployment to GitHub Pages and testing on real browsers/devices."
+  "legacy_cache_cleanup": "Old circle-ai-circle-* caches, including v17, are removed after the v18 worker takes control.",
+  "live_browser_test": "Not performed. Requires deployment to GitHub Pages and testing on real browsers/devices.",
+  "loading_screen": {
+    "online_message": "We’re getting Circle AI ready. Please wait a moment.",
+    "offline_message": "You’ll need an internet connection to continue.",
+    "logo_and_message_layout": "Centered vertical stack on one black full-screen overlay",
+    "fade_behavior": "The same overlay fades away once live deployment verification and initial UI preparation are complete."
+  }
 }

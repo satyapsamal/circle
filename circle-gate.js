@@ -1,5 +1,5 @@
 /*
- * Circle AI online-first startup gate, v17.
+ * Circle AI online-first startup gate, v18.
  * The app unlocks only after a live deployment check and confirmation that the
  * active Service Worker follows the minimal-shell policy. App files are never
  * refreshed into Service Worker Cache Storage.
@@ -11,12 +11,14 @@
     const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
     const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
     const PAGE_BUILD_ID = document.querySelector('meta[name="circle-build"]')?.content || '';
-    const REQUIRED_SW_VERSION = 'circle-ai-circle-v17';
+    const REQUIRED_SW_VERSION = 'circle-ai-circle-v18';
     const REQUIRED_SW_POLICY = 'minimal-offline-shell';
     const PING_TIMEOUT_MS = 3500;
     const SW_READY_TIMEOUT_MS = 15000;
     const HEARTBEAT_INTERVAL_MS = 8000;
     const RETRY_DELAY_MS = 2500;
+    const LOADING_SCREEN_HOLD_MS = 1500;
+    const LOADING_SCREEN_FADE_MS = 300;
     const LEGACY_CACHE_PREFIX = 'circle-ai-circle-';
 
     root.classList.add('circle-offline-lock', 'circle-connection-checking');
@@ -32,6 +34,9 @@
     let workerReadyForSession = false;
     let workerSetupPromise = null;
     let fontsWarmupStarted = false;
+    let appReadyForReveal = false;
+    let loadingRevealTimer = null;
+    let loadingFadeTimer = null;
 
     function syncAppInteractivity(locked) {
         const app = document.getElementById('app');
@@ -48,9 +53,10 @@
     function showLockedScreen(confirmedOffline) {
         syncAppInteractivity(true);
         window.__circleInternetAvailable = false;
+        clearLoadingRevealTimers();
         root.classList.add('circle-offline-lock');
         root.classList.toggle('circle-connection-checking', !confirmedOffline);
-        root.classList.remove('circle-online-ready');
+        root.classList.remove('circle-online-ready', 'circle-app-unlocked', 'circle-loading-screen-exiting');
         setGateMessage(confirmedOffline ? OFFLINE_MESSAGE : PREPARING_MESSAGE);
     }
 
@@ -82,6 +88,55 @@
         showLockedScreen(true);
     }
 
+    function clearLoadingRevealTimers() {
+        if (loadingRevealTimer !== null) {
+            window.clearTimeout(loadingRevealTimer);
+            loadingRevealTimer = null;
+        }
+        if (loadingFadeTimer !== null) {
+            window.clearTimeout(loadingFadeTimer);
+            loadingFadeTimer = null;
+        }
+    }
+
+    function maybeRevealUnifiedLoadingScreen() {
+        if (!appReadyForReveal || window.__circleInternetAvailable !== true ||
+            !root.classList.contains('circle-offline-lock') ||
+            loadingRevealTimer !== null || loadingFadeTimer !== null) {
+            return;
+        }
+
+        // Keep the single branded loading screen visible for 1.5 seconds after
+        // the actual app/onboarding interface is ready, not from page navigation.
+        const revealGeneration = generation;
+        loadingRevealTimer = window.setTimeout(() => {
+            loadingRevealTimer = null;
+            if (revealGeneration !== generation || window.__circleInternetAvailable !== true ||
+                !appReadyForReveal || !root.classList.contains('circle-offline-lock')) {
+                return;
+            }
+
+            root.classList.add('circle-loading-screen-exiting');
+            loadingFadeTimer = window.setTimeout(() => {
+                loadingFadeTimer = null;
+                if (revealGeneration !== generation || window.__circleInternetAvailable !== true ||
+                    !appReadyForReveal) {
+                    return;
+                }
+                root.classList.remove('circle-offline-lock', 'circle-connection-checking', 'circle-loading-screen-exiting');
+                root.classList.add('circle-app-unlocked');
+            }, LOADING_SCREEN_FADE_MS);
+        }, LOADING_SCREEN_HOLD_MS);
+    }
+
+    // circle-app.js calls this only after it has prepared the initial Ask screen
+    // or the first onboarding view. Gate verification and app readiness are both
+    // required before the one loading screen can fade away.
+    window.__circleNotifyAppReady = () => {
+        appReadyForReveal = true;
+        maybeRevealUnifiedLoadingScreen();
+    };
+
     function markOnline() {
         isConfirmedOffline = false;
         hasCompletedConnectionCheck = true;
@@ -94,12 +149,12 @@
         window.__circleInternetAvailable = true;
 
         syncAppInteractivity(false);
-        root.classList.remove('circle-offline-lock', 'circle-connection-checking');
-        root.classList.add('circle-online-ready');
+        root.classList.add('circle-online-ready', 'circle-app-unlocked');
 
         if (!wasAlreadyOnline) {
             window.dispatchEvent(new Event('circle:internet-restored'));
         }
+        maybeRevealUnifiedLoadingScreen();
     }
 
     function delay(ms) {

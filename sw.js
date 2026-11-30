@@ -1,12 +1,12 @@
 /*
- * Circle AI Service Worker, v17.
+ * Circle AI Service Worker, v18.
  * Strict online-first policy: never cache or return the app HTML, CSS, JavaScript,
  * PDFs, API responses, or other application data. Cache only the tiny offline
  * fallback and the Circle AI brand assets (logo and self-hosted font files).
  */
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v17';
+const CACHE_NAME = 'circle-ai-circle-v18';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const POLICY_NAME = 'minimal-offline-shell';
 const APP_SCOPE_URL = new URL(self.registration.scope);
@@ -105,20 +105,20 @@ self.addEventListener('activate', event => {
 
         await self.clients.claim();
 
-        // The v17 offline shell is already installed, so the old app caches are
+        // The v18 offline shell is already installed, so the old app caches are
         // no longer needed. Remove them before refreshing existing app tabs.
         await Promise.all(previousAppCaches.map(name => caches.delete(name)));
 
         // On the one-time migration from the old cache-heavy worker, reload open
         // Circle AI tabs after the new network-only worker takes control. This
-        // prevents an already-open v15 page from continuing to use old code.
+        // prevents an already-open older page from continuing to use old code.
         if (previousAppCaches.length) {
             const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
             clients.forEach(client => {
                 try {
                     const url = new URL(client.url);
                     if (!isInsideAppScope(url)) return;
-                    url.searchParams.set('__circle_sw_reload', '17');
+                    url.searchParams.set('__circle_sw_reload', '18');
                     // Initiate navigation without making activation wait for the new page load.
                     client.navigate(url.href).catch(error => {
                         console.warn('[Circle AI SW] Could not refresh an existing app tab:', error);

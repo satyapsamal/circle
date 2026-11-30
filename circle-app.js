@@ -2699,16 +2699,11 @@ Thank you for learning and growing with The Circle.` ,
                     if (nameValidation.valid && photoValidation.valid) {
                         setTimeout(showProfileReminder, 4200);
 
-                        // Prepare the Ask interface behind the logo splash first.
-                        // Then hold the branded screen for a consistent 1.5 seconds
-                        // AFTER the interface is ready, so returning students never
-                        // see a half-positioned UI during the transition.
-                        await startMainInterface({ deferStartupSplash: true });
+                        // Prepare the Ask interface behind the single unified
+                        // loading screen, then tell the gate when the UI is ready.
+                        await startMainInterface({ deferLoadingScreenReveal: true });
                         switchCircleMode('ask');
-
-                        const RETURNING_SPLASH_HOLD_MS = 1500;
-                        await sleep(RETURNING_SPLASH_HOLD_MS);
-                        document.documentElement.classList.add('circle-startup-ready');
+                        window.__circleNotifyAppReady?.();
 
                         startCircleDonationUsageTracker();
                         setTimeout(showReturningMotivationToast, 750);
@@ -2756,7 +2751,6 @@ Thank you for learning and growing with The Circle.` ,
          * 4. CINEMATIC ONBOARDING SEQUENCE
          *******************************************************/
         async function startOnboardingSequence() {
-            document.documentElement.classList.add('circle-startup-ready');
             const layer = document.getElementById('onboarding-layer');
             const logo = document.getElementById('intro-logo');
             const brand = document.getElementById('intro-brand');
@@ -2781,6 +2775,8 @@ Thank you for learning and growing with The Circle.` ,
             logo.classList.remove('hidden');
             await sleep(50);
             logo.classList.remove('anim-enter');
+            // The first onboarding view is now in place behind the unified gate.
+            window.__circleNotifyAppReady?.();
             await sleep(3000);
             logo.classList.add('anim-exit');
             await sleep(1200);
@@ -3491,10 +3487,10 @@ Thank you for learning and growing with The Circle.` ,
             
             await sleep(50);
             mainLayer.classList.add('main-layer-visible');
-            // Returning users release the splash only after Ask has been selected
-            // and the minimum branded loading interval has elapsed.
-            if (!options.deferStartupSplash) {
-                document.documentElement.classList.add('circle-startup-ready');
+            // The single loading screen is released only after the initial view
+            // has been prepared. The gate adds the short hold and fade transition.
+            if (!options.deferLoadingScreenReveal) {
+                window.__circleNotifyAppReady?.();
             }
 
             const rot = document.getElementById('greeting-rotator');
