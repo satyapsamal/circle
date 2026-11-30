@@ -1,5 +1,5 @@
 {
-  "build_id": "circle-ai-online-first-v18",
+  "build_id": "circle-ai-online-first-v19",
   "service_worker": "circle-ai-circle-v18",
   "policy": "strict-online-first",
   "cache_policy": {
@@ -27,8 +27,8 @@
     "single_loading_screen": true,
     "screen_element": "#circle-offline-screen",
     "screen_content": [
-      "circle.png logo",
-      "preparing/offline message badge"
+      "centered circle.png logo",
+      "preparing/offline message badge fixed near bottom edge"
     ],
     "separate_startup_splash_removed": true,
     "returning_and_first_time_users_share_same_screen": true,
@@ -50,12 +50,12 @@
     "preparing_message": "We’re getting Circle AI ready. Please wait a moment."
   },
   "heartbeat_interval_ms": 8000,
-  "legacy_cache_cleanup": "Old circle-ai-circle-* caches, including v17, are removed after the v18 worker takes control.",
+  "legacy_cache_cleanup": "The v18 minimal worker remains active; caches from older Circle AI worker generations were cleaned during the v18 migration.",
   "live_browser_test": "Not performed. Requires deployment to GitHub Pages and testing on real browsers/devices.",
   "loading_screen": {
     "online_message": "We’re getting Circle AI ready. Please wait a moment.",
     "offline_message": "You’ll need an internet connection to continue.",
-    "logo_and_message_layout": "Centered vertical stack on one black full-screen overlay",
+    "logo_and_message_layout": "The circle.png logo remains centered in the black full-screen overlay; the preparing/offline message badge is independently anchored near the bottom edge with device safe-area spacing.",
     "fade_behavior": "The same overlay fades away once live deployment verification and initial UI preparation are complete."
   }
 }
