@@ -7,7 +7,7 @@
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
             const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
-            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v14';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v15';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 
@@ -15,6 +15,9 @@
             // After the first reachability result, keep the last-known message stable
             // while heartbeat checks retry. This prevents offline/loading text flicker.
             let hasCompletedConnectionCheck = false;
+            // The offline message is reserved for a confirmed offline condition.
+            // Online startup, cache refresh and font loading always use PREPARING_MESSAGE.
+            let isConfirmedOffline = navigator.onLine === false;
             let activeController = null;
             let activeCheck = null;
             let lastSuccessfulCheckAt = 0;
@@ -45,6 +48,7 @@
             }
 
             function markOffline() {
+                isConfirmedOffline = true;
                 hasCompletedConnectionCheck = true;
                 generation += 1;
                 cacheRefreshCompleteForSession = false;
@@ -59,6 +63,7 @@
             }
 
             function markOnline() {
+                isConfirmedOffline = false;
                 hasCompletedConnectionCheck = true;
                 const wasAlreadyOnline = window.__circleInternetAvailable === true &&
                     root.classList.contains('circle-online-ready');
@@ -341,6 +346,7 @@
                             try { await response.body.cancel(); } catch (_) {}
                         }
                         if (requestGeneration !== generation) return false;
+                        isConfirmedOffline = false;
                         hasCompletedConnectionCheck = true;
 
                         // The live site is reachable again. If cache/font preparation
@@ -400,17 +406,22 @@
                 syncAppInteractivity(window.__circleInternetAvailable !== true);
                 if (window.__circleInternetAvailable === true) {
                     setGateMessage(PREPARING_MESSAGE);
-                } else if (navigator.onLine === false || hasCompletedConnectionCheck) {
+                } else if (isConfirmedOffline) {
+                    // Show the offline message only after the browser reports offline
+                    // or a live reachability probe has failed. A completed probe alone
+                    // does not mean offline: cache/font preparation is still loading.
                     setGateMessage(OFFLINE_MESSAGE);
                 } else {
-                    // No reachability result yet: this is genuine initial preparation.
+                    // Every non-offline state uses the single preparation message.
                     setGateMessage(PREPARING_MESSAGE);
                 }
             });
 
             window.addEventListener('offline', markOffline);
             window.addEventListener('online', () => {
-                showLockedScreen(true);
+                // Keep the offline message until the live ping succeeds. Once the
+                // connection is confirmed, the gate switches to PREPARING_MESSAGE
+                // while cache and font checks complete.
                 checkConnection(true);
             });
             window.addEventListener('focus', () => {

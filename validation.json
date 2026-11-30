@@ -1,37 +1,31 @@
 {
-  "phase": 3,
-  "cache_version": "circle-ai-circle-v14",
-  "javascript_syntax": "passed",
-  "css_top_level_rules": 814,
-  "css_parse_errors": 0,
-  "google_fonts_dependencies_in_page_code": 0,
-  "local_fonts": {
-    "Montserrat-VariableFont_wght.woff2": {
-      "bytes": 205384,
-      "source_bytes": 688600,
-      "format": "WOFF2",
-      "weight_range": "100 900"
-    },
-    "PlayfairDisplay-VariableFont_wght.ttf": {
-      "bytes": 301576,
-      "format": "TTF, original bytes unchanged",
-      "weight_range": "400 900"
-    }
+  "change": "Strict offline vs preparing message rule",
+  "cache_version": "circle-ai-circle-v15",
+  "offline_message": "You\u2019ll need an internet connection to continue.",
+  "preparing_message": "We\u2019re getting Circle AI ready. Please wait a moment.",
+  "offline_message_rule": "Shown only when navigator.onLine is false or a live reachability probe fails.",
+  "preparing_message_rule": "Shown for all other locked/loading states including startup, update, cache refresh, font loading and confirmed reconnection.",
+  "online_event_behavior": "Does not switch from offline to preparing until live reachability ping succeeds.",
+  "javascript_syntax": {
+    "circle-gate.js": "passed",
+    "circle-app.js": "passed",
+    "sw.js": "passed"
   },
-  "phase2_adaptive_learn_js_unchanged": true,
+  "css_parse": {
+    "status": "passed",
+    "top_level_rules": 814,
+    "errors": 0
+  },
+  "fonts": "same local assets as v14",
+  "adaptive_learn_logic": "unchanged from v14",
   "live_browser_test": "not performed",
-  "connectivity_message_stability": {
-    "offline_message_stays_stable_during_retries": true,
-    "preparing_message_shown_on_initial_startup": true,
-    "preparing_message_shown_after_successful_reconnection_while_preparing": true,
-    "message_texts_unchanged": true,
-    "live_browser_test": "not performed"
-  },
-  "gate_message_state_test": {
-    "initial_failed_probe_shows_offline_message": "passed",
-    "routine_failed_retry_keeps_offline_message_without_preparing_flicker": "passed",
-    "successful_reconnection_shows_preparing_message": "passed",
-    "successful_reconnection_unlocks_after_cache_and_font_checks": "passed",
-    "test_type": "controlled Node.js browser API simulation; not a real browser test"
+  "message_state_test": {
+    "initial_confirmed_offline_shows_offline_message": "passed",
+    "browser_online_event_does_not_change_message_before_live_ping": "passed",
+    "failed_live_ping_keeps_offline_message": "passed",
+    "successful_live_ping_switches_to_preparing_message": "passed",
+    "preparing_message_remains_during_cache_and_font_checks": "passed",
+    "app_unlocks_after_successful_checks": "passed",
+    "test_type": "Node.js simulation with mocked browser APIs; not a real browser test"
   }
 }

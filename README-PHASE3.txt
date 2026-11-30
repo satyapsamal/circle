@@ -29,7 +29,7 @@ Font file handling:
   request did not request italic faces. Existing synthetic italic styling remains.
 - The full supplied OFL licences are included alongside the files.
 
-Service Worker cache version: circle-ai-circle-v14. The worker now includes
+Service Worker cache version: circle-ai-circle-v15. The worker now includes
 same-origin .woff2 and .ttf files in the normal static asset cache refresh.
 Google-hosted font origins and YouTube resources remain outside that cache.
 
@@ -38,19 +38,19 @@ and weight-axis checks, local reference checks, cache-version consistency, and
 ZIP integrity. A live GitHub Pages/browser/mobile test has not been performed.
 
 
-Connectivity message stability update (v14)
+Connectivity message policy update (v15)
 ---------------------------------------------
-The startup gate now keeps the offline message visible after a failed live
-reachability check. Routine heartbeat/focus retries do not switch back to the
-preparation message. The preparation message appears during first startup and
-after a successful connection is detected while cache/font preparation runs.
-On a failed probe, the gate returns to the offline message and resets the
-current connection's cache/font readiness so reconnection follows the normal
-preparation sequence.
+The startup gate uses exactly two message states. The offline message is shown
+only when navigator.onLine is false or a live reachability probe fails. Every
+other locked/loading state uses the preparation message, including initial
+startup, Service Worker registration/update, cache refresh, local font loading,
+and successful reconnection preparation. Routine retries while still offline
+keep the offline message visible. A browser "online" event does not switch the
+message early: the live reachability ping must succeed first.
 
 Messages:
 - Offline: You’ll need an internet connection to continue.
 - Preparing: We’re getting Circle AI ready. Please wait a moment.
 
 The app unlocks after successful reachability, Service Worker cache readiness,
-and local font verification.
+and local font verification. Cache version and gate version are both v15.
