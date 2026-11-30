@@ -1,4 +1,4 @@
-CIRCLE AI - PHASE 3 SELF-HOSTED FONTS
+CIRCLE AI - PHASE 3 SELF-HOSTED FONTS + STABLE CONNECTION MESSAGES
 =====================================
 
 Upload the contents of this ZIP to the ROOT of the existing GitHub repository.
@@ -29,10 +29,28 @@ Font file handling:
   request did not request italic faces. Existing synthetic italic styling remains.
 - The full supplied OFL licences are included alongside the files.
 
-Service Worker cache version: circle-ai-circle-v13. The worker now includes
+Service Worker cache version: circle-ai-circle-v14. The worker now includes
 same-origin .woff2 and .ttf files in the normal static asset cache refresh.
 Google-hosted font origins and YouTube resources remain outside that cache.
 
 Validation performed: JavaScript syntax checks, CSS parse check, font metadata
 and weight-axis checks, local reference checks, cache-version consistency, and
 ZIP integrity. A live GitHub Pages/browser/mobile test has not been performed.
+
+
+Connectivity message stability update (v14)
+---------------------------------------------
+The startup gate now keeps the offline message visible after a failed live
+reachability check. Routine heartbeat/focus retries do not switch back to the
+preparation message. The preparation message appears during first startup and
+after a successful connection is detected while cache/font preparation runs.
+On a failed probe, the gate returns to the offline message and resets the
+current connection's cache/font readiness so reconnection follows the normal
+preparation sequence.
+
+Messages:
+- Offline: You’ll need an internet connection to continue.
+- Preparing: We’re getting Circle AI ready. Please wait a moment.
+
+The app unlocks after successful reachability, Service Worker cache readiness,
+and local font verification.

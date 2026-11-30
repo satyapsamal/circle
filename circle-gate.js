@@ -7,11 +7,14 @@
             const root = document.documentElement;
             const OFFLINE_MESSAGE = 'You’ll need an internet connection to continue.';
             const PREPARING_MESSAGE = 'We’re getting Circle AI ready. Please wait a moment.';
-            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v13';
+            const REQUIRED_CACHE_VERSION = 'circle-ai-circle-v14';
             root.classList.add('circle-offline-lock', 'circle-connection-checking');
             window.__circleInternetAvailable = false;
 
             let generation = 0;
+            // After the first reachability result, keep the last-known message stable
+            // while heartbeat checks retry. This prevents offline/loading text flicker.
+            let hasCompletedConnectionCheck = false;
             let activeController = null;
             let activeCheck = null;
             let lastSuccessfulCheckAt = 0;
@@ -42,6 +45,7 @@
             }
 
             function markOffline() {
+                hasCompletedConnectionCheck = true;
                 generation += 1;
                 cacheRefreshCompleteForSession = false;
                 fontsReadyForCurrentConnection = false;
@@ -55,6 +59,7 @@
             }
 
             function markOnline() {
+                hasCompletedConnectionCheck = true;
                 const wasAlreadyOnline = window.__circleInternetAvailable === true &&
                     root.classList.contains('circle-online-ready');
                 lastSuccessfulCheckAt = Date.now();
@@ -288,6 +293,8 @@
                     if (window.__circleInternetAvailable !== false ||
                         !root.classList.contains('circle-offline-lock')) {
                         markOffline();
+                    } else {
+                        hasCompletedConnectionCheck = true;
                     }
                     return Promise.resolve(false);
                 }
@@ -295,7 +302,13 @@
                 const requestGeneration = ++generation;
                 const controller = new AbortController();
                 activeController = controller;
-                if (window.__circleInternetAvailable !== true) showLockedScreen(true);
+                // Show the preparation message on first startup only. Once a failed
+                // reachability check has established the offline state, keep the
+                // offline message visible during routine retries. A successful ping
+                // below will switch back to the preparation message if work is needed.
+                if (window.__circleInternetAvailable !== true && !hasCompletedConnectionCheck) {
+                    showLockedScreen(true);
+                }
 
                 const timeoutId = window.setTimeout(() => {
                     try { controller.abort(); } catch (_) {}
@@ -328,7 +341,10 @@
                             try { await response.body.cancel(); } catch (_) {}
                         }
                         if (requestGeneration !== generation) return false;
+                        hasCompletedConnectionCheck = true;
 
+                        // The live site is reachable again. If cache/font preparation
+                        // is still required, the single preparation message is shown.
                         // Do not reveal the app until the newest cache refresh has
                         // finished. The loading screen stays visible for as long
                         // as the current static-resource refresh takes.
@@ -358,9 +374,10 @@
                         return true;
                     } catch (_) {
                         if (requestGeneration === generation) {
-                            fontsReadyForCurrentConnection = false;
-                            fontLoadPromise = null;
-                            showLockedScreen(false);
+                            // A failed live reachability probe establishes the offline
+                            // state. markOffline() also resets session cache/font readiness
+                            // so reconnecting runs the normal preparation sequence.
+                            markOffline();
                         }
                         return false;
                     } finally {
@@ -383,9 +400,10 @@
                 syncAppInteractivity(window.__circleInternetAvailable !== true);
                 if (window.__circleInternetAvailable === true) {
                     setGateMessage(PREPARING_MESSAGE);
-                } else if (navigator.onLine === false) {
+                } else if (navigator.onLine === false || hasCompletedConnectionCheck) {
                     setGateMessage(OFFLINE_MESSAGE);
                 } else {
+                    // No reachability result yet: this is genuine initial preparation.
                     setGateMessage(PREPARING_MESSAGE);
                 }
             });
