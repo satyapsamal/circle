@@ -1,12 +1,12 @@
 /*
- * Circle AI Service Worker, v10
+ * Circle AI Service Worker, v11
  * Refresh all eligible cached public static resources before the app unlocks.
  * Previous good cache entries are migrated first and retained if refresh fails.
  * Fonts and all YouTube resources remain network-only. Dynamic/user data is never cached.
  */
 'use strict';
 
-const CACHE_NAME = 'circle-ai-circle-v10';
+const CACHE_NAME = 'circle-ai-circle-v11';
 const CACHE_PREFIX = 'circle-ai-circle-';
 const APP_SCOPE_URL = new URL(self.registration.scope);
 const STATIC_FILE_PATTERN = /\.(?:html?|css|js|mjs|json|webmanifest|png|jpe?g|gif|webp|svg|ico|pdf|txt|wasm)$/i;
